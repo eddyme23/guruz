@@ -215,6 +215,9 @@ if [[ ! -s "$state_dir/ssh-capacity.env" ]]; then
 fi
 systemctl enable --now frimps-v6-ssh-backend.service
 
+note 'Installing Xray VLESS, VMess, Trojan and Shadowsocks transports'
+bash "$script_dir/xray-install.sh"
+
 note 'Enabling every installed Frimps service for this boot and future boots'
 bash "$script_dir/refresh-menu-v6.sh"
 systemctl enable --now certbot.timer
@@ -225,7 +228,7 @@ note 'Removing conflicting legacy UDP rules after service startup'
 bash "$script_dir/apply-legacy-udp-fix.sh"
 bash "$script_dir/postflight-v6.sh"
 
-required_units='ssh cron frimps-health.timer certbot.timer frimps-account-cleanup.timer frimps-v6-ssh-backend frimps-v6-dropbear frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-v6-udp-routing frimps-v6-wireguard-nat hysteria1-server hysteria2-server wg-quick@wg0 frimps-slowdns zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip nginx haproxy'
+required_units='ssh cron frimps-health.timer certbot.timer frimps-account-cleanup.timer frimps-v6-ssh-backend frimps-v6-dropbear frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-v6-udp-routing frimps-v6-wireguard-nat hysteria1-server hysteria2-server wg-quick@wg0 frimps-slowdns zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip frimps-xray frimps-xray-cleanup.timer nginx haproxy'
 failed_units=()
 required_units+=' frimps-firewall-migration'
 for unit in $required_units; do

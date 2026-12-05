@@ -18,10 +18,11 @@ monitor() {
 restart() {
   case "${1:-}" in
     ssh) units='nginx haproxy frimps-v6-dropbear frimps-v6-ssh-backend frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux' ;;
+    xray) units='frimps-xray' ;;
     udp) units='frimps-v6-udp-routing frimps-slowdns hysteria1-server hysteria2-server zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip' ;;
     wireguard) units='frimps-v6-wireguard-nat wg-quick@wg0' ;;
-    all) units='frimps-v6-dropbear frimps-v6-ssh-backend frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-v6-udp-routing frimps-v6-wireguard-nat frimps-slowdns hysteria1-server hysteria2-server zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip wg-quick@wg0 nginx haproxy' ;;
-    *) die 'usage: maintenance-v6.sh restart {ssh|udp|wireguard|all}' ;;
+    all) units='frimps-v6-dropbear frimps-v6-ssh-backend frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-v6-udp-routing frimps-v6-wireguard-nat frimps-slowdns hysteria1-server hysteria2-server zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip frimps-xray wg-quick@wg0 nginx haproxy' ;;
+    *) die 'usage: maintenance-v6.sh restart {ssh|xray|udp|wireguard|all}' ;;
   esac
   for unit in $units; do
     systemctl cat "$unit" >/dev/null 2>&1 || { printf '%-45s not installed\n' "$unit"; continue; }
@@ -47,6 +48,7 @@ cleanup() {
   cleanup_json "$state_dir/hysteria1-users.json" name hysteria1-accounts.sh
   cleanup_json "$state_dir/hysteria2-users.json" name hysteria2-accounts.sh
   cleanup_json "$state_dir/zivpn-users.json" password zivpn-accounts.sh
+  if [[ -s "$state_dir/xray-settings.json" ]]; then bash "$script_dir/xray-accounts.sh" cleanup; fi
   echo 'Expired Frimps-managed accounts were cleaned where configured.'
 }
 logs() {
@@ -54,6 +56,7 @@ logs() {
   local -a journal_units=()
   case "${1:-}" in
     ssh) unit='frimps-v6-sshws.service frimps-v6-payloadgate.service frimps-v6-tlsmux.service frimps-v6-ssh-backend.service' ;;
+    xray) unit='frimps-xray.service' ;;
     socksip) unit='frimps-socksip.service' ;;
     hysteria1) unit='hysteria1-server.service' ;;
     hysteria2) unit='hysteria2-server.service' ;;
@@ -61,7 +64,7 @@ logs() {
     zivpn) unit='zivpn.service' ;;
     slowdns) unit='frimps-slowdns.service' ;;
     udpcustom) unit='frimps-udp-custom.service frimps-badvpn.service' ;;
-    *) die 'usage: maintenance-v6.sh logs {ssh|hysteria1|hysteria2|wireguard|zivpn|slowdns|udpcustom|socksip}' ;;
+    *) die 'usage: maintenance-v6.sh logs {ssh|xray|hysteria1|hysteria2|wireguard|zivpn|slowdns|udpcustom|socksip}' ;;
   esac
   for item in $unit; do journal_units+=(-u "$item"); done
   journalctl --no-pager -n 100 "${journal_units[@]}"

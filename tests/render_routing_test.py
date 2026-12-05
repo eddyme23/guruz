@@ -20,5 +20,6 @@ class RoutingTemplateTest(unittest.TestCase):
         self.assertIn(r'-silent-timeout \${FRIMPS_TLS_SILENT_TIMEOUT}', source)
         self.assertIn('-identify-timeout 15s -connect-timeout 5s', source)
         self.assertIn('-http1-target 127.0.0.1:3102',source)
+        self.assertIn('-xray-routes /etc/frimps-v6/xray-routes.json', source)
 
 if __name__=='__main__':unittest.main()

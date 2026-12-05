@@ -22,6 +22,11 @@ bash ./install-frimps.sh
 | OpenSSH | 22 |
 | SSH WebSocket | 80, 8080, 8880, 2082, 2086 |
 | SSH SSL and SSH WebSocket TLS | 443 |
+| Xray VLESS / VMess WebSocket, HTTPUpgrade and XHTTP | 80 NTLS / 443 TLS |
+| Xray Trojan WebSocket | 443 TLS |
+| Xray VLESS REALITY + Vision | 443 TCP |
+| Xray VLESS / VMess / Trojan gRPC | 443 TLS, HTTP/2 |
+| Shadowsocks 2022 | 8388 TCP by default (Xray account required) |
 | DNSTT | UDP/DoH/DoT 53 |
 | Hysteria 2 | UDP 443 |
 | WireGuard | UDP 4000 |
@@ -33,3 +38,5 @@ bash ./install-frimps.sh
 
 
 Menu: `frimps-v6-menu` or `menu`.
+
+Xray account and transport details: [XRAY.md](XRAY.md).

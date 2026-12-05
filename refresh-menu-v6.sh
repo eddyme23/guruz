@@ -17,6 +17,11 @@ done
 install -d -m 755 "$runtime_dir/dnstt-source"
 install -m 644 "$script_dir/dnstt-source/pin.json" "$runtime_dir/dnstt-source/pin.json"
 install -m 644 "$script_dir/dnstt-source/upstream-20260501.tar.gz" "$runtime_dir/dnstt-source/upstream-20260501.tar.gz"
+# The Xray installer builds the gateway with the current Xray route support.
+install -d -m 755 "$runtime_dir/payloadgate"
+if [[ ! "$script_dir/payloadgate/main.go" -ef "$runtime_dir/payloadgate/main.go" ]]; then
+  install -m 644 "$script_dir/payloadgate/main.go" "$runtime_dir/payloadgate/main.go"
+fi
 # Some systemd units execute immutable helper copies from /usr/local/libexec.
 # Keep the helpers that are direct script copies in sync during a live refresh;
 # otherwise a refreshed menu can still apply obsolete routing or render logic.

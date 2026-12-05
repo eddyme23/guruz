@@ -32,6 +32,9 @@ if [[ "$mode" == '--live' ]]; then
   for unit in nginx haproxy frimps-v6-dropbear frimps-v6-sshws frimps-v6-tlsmux frimps-v6-payloadgate; do
     check_cmd systemctl is-active --quiet "$unit"
   done
+  if [[ -s "$state_dir/xray-settings.json" ]]; then
+    check_cmd bash "$script_dir/xray-audit.sh"
+  fi
   if systemctl cat frimps-slowdns.service >/dev/null 2>&1; then
     if slowdns_output="$(bash "$script_dir/slowdns-audit.sh" --local 2>&1)"; then
       pass 'SlowDNS service, UDP listener, key pair and SSH backend'

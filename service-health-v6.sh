@@ -51,6 +51,7 @@ frimps-v6-dropbear.service t 143
 frimps-v6-ssh-backend.service t 2222
 frimps-v6-sshws.service t 3103
 frimps-v6-payloadgate.service t 3102
+frimps-xray.service t 13107
 frimps-v6-tlsmux.service t 9443
 frimps-slowdns.service u 53
 hysteria1-server.service u 36712

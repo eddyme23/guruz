@@ -8,4 +8,7 @@ jq -n '{version:2,publicRoutes:[
   {transport:"plain-http",path:"/",backend:"ssh-payload:3102"}
 ]}' > "$state_dir/backends.json"
 chmod 600 "$state_dir/backends.json"
+if [[ -s "$state_dir/xray-settings.json" ]]; then
+  python3 "$(dirname -- "${BASH_SOURCE[0]}")/xray-manager.py" metadata
+fi
 echo 'Rendered remaining protocol backend map.'

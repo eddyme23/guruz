@@ -62,6 +62,12 @@ show_ports() {
   port_row 'SSH WS:' '80,8080,8880,2082,2086' 'BadVPN:' '7300'
   port_row 'Hysteria 1:' '20000-50000' 'ZiVPN:' '6000-19999'
   port_row 'UDPCustom:' '50001-65535 UDP' 'SocksIP:' '1195-3999 UDP'
+  if [[ -s "$state_dir/xray-settings.json" ]]; then
+    local ss_port
+    ss_port="$(jq -r '.shadowsocks.port // empty' "$state_dir/xray-settings.json")"
+    port_row 'Xray NTLS:' '80 TCP' 'Xray TLS:' '443 TCP'
+    port_row 'Xray REALITY:' '443 TCP' 'Shadowsocks:' "${ss_port:-8388} TCP"
+  fi
   printf '%b-------------------------- SYSTEM RESOURCES -------------------------%b\n' "$RED" "$NC"
   printf '  %bRAM Used:%b  %-15s  %bCPU Used:%b  %-13s  %bBuffer:%b  %s\n' "$WHITE" "$NC" "$ram" "$WHITE" "$NC" "$cpu" "$WHITE" "$NC" "$buffer"
   line
@@ -162,16 +168,17 @@ utilities_menu() {
 maintenance_menu() {
   while true; do
     clear; menu_title 'SERVICE CONTROLS'
-    item 1 'Restart SSH services'; item 2 'Restart UDP services'; item 3 'Restart WireGuard'; item 4 'Restart all Frimps services'; item 5 'Create managed-state backup'; item 6 'Remove expired managed accounts'; item 7 'View protocol logs'; back_item
+    item 1 'Restart SSH services'; item 2 'Restart Xray'; item 3 'Restart UDP services'; item 4 'Restart WireGuard'; item 5 'Restart all Frimps services'; item 6 'Create managed-state backup'; item 7 'Remove expired managed accounts'; item 8 'View protocol logs'; back_item
     read_menu_option x '  ► Option: ' || return
     case "$x" in
       1) bash "$script_dir/maintenance-v6.sh" restart ssh; pause;;
-      2) bash "$script_dir/maintenance-v6.sh" restart udp; pause;;
-      3) bash "$script_dir/maintenance-v6.sh" restart wireguard; pause;;
-      4) read -r -p 'Restart all managed services? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/maintenance-v6.sh" restart all; pause;;
-      5) bash "$script_dir/maintenance-v6.sh" backup; pause;;
-      6) read -r -p 'Remove expired managed accounts? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/maintenance-v6.sh" cleanup; pause;;
-      7) protocol_logs_menu;;
+      2) bash "$script_dir/maintenance-v6.sh" restart xray; pause;;
+      3) bash "$script_dir/maintenance-v6.sh" restart udp; pause;;
+      4) bash "$script_dir/maintenance-v6.sh" restart wireguard; pause;;
+      5) read -r -p 'Restart all managed services? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/maintenance-v6.sh" restart all; pause;;
+      6) bash "$script_dir/maintenance-v6.sh" backup; pause;;
+      7) read -r -p 'Remove expired managed accounts? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/maintenance-v6.sh" cleanup; pause;;
+      8) protocol_logs_menu;;
       0) return;;
       *) printf '%bInvalid option.%b\n' "$RED" "$NC"; sleep 1;;
     esac
@@ -181,17 +188,18 @@ maintenance_menu() {
 protocol_logs_menu() {
   while true; do
     clear; menu_title 'PROTOCOL LOGS (LAST 100 LINES)'
-    item 1 'SSH bridge'; item 2 'Hysteria 1'; item 3 'Hysteria 2'; item 4 'WireGuard'; item 5 'ZiVPN'; item 6 'SlowDNS'; item 7 'UDP Custom / BadVPN'; item 8 'SocksIP UDP'; back_item
+    item 1 'SSH bridge'; item 2 'Xray'; item 3 'Hysteria 1'; item 4 'Hysteria 2'; item 5 'WireGuard'; item 6 'ZiVPN'; item 7 'SlowDNS'; item 8 'UDP Custom / BadVPN'; item 9 'SocksIP UDP'; back_item
     read_menu_option x '  ► Option: ' || return
     case "$x" in
       1) bash "$script_dir/maintenance-v6.sh" logs ssh; pause;;
-      2) bash "$script_dir/maintenance-v6.sh" logs hysteria1; pause;;
-      3) bash "$script_dir/maintenance-v6.sh" logs hysteria2; pause;;
-      4) bash "$script_dir/maintenance-v6.sh" logs wireguard; pause;;
-      5) bash "$script_dir/maintenance-v6.sh" logs zivpn; pause;;
-      6) bash "$script_dir/maintenance-v6.sh" logs slowdns; pause;;
-      7) bash "$script_dir/maintenance-v6.sh" logs udpcustom; pause;;
-      8) bash "$script_dir/maintenance-v6.sh" logs socksip; pause;;
+      2) bash "$script_dir/maintenance-v6.sh" logs xray; pause;;
+      3) bash "$script_dir/maintenance-v6.sh" logs hysteria1; pause;;
+      4) bash "$script_dir/maintenance-v6.sh" logs hysteria2; pause;;
+      5) bash "$script_dir/maintenance-v6.sh" logs wireguard; pause;;
+      6) bash "$script_dir/maintenance-v6.sh" logs zivpn; pause;;
+      7) bash "$script_dir/maintenance-v6.sh" logs slowdns; pause;;
+      8) bash "$script_dir/maintenance-v6.sh" logs udpcustom; pause;;
+      9) bash "$script_dir/maintenance-v6.sh" logs socksip; pause;;
       0) return;;
       *) printf '%bInvalid option.%b\n' "$RED" "$NC"; sleep 1;;
     esac
@@ -216,12 +224,13 @@ while true; do
   item 3 'Hysteria 2 Account Management (UDP)'
   item 4 'WireGuard Account Management (UDP)'
   item 5 'ZiVPN Account Management (UDP)'
-  item 6 'Monitor Active Connections'
-  item 7 'Service Controls (restart protocols)'
-  item 8 'Create Frimps Backup'
-  item 9 'System Utilities (BBR / Netflix)'
-  item 10 'Advanced Settings (domain / obfuscation)'
-  item 11 'Reboot Server'
+  item 6 'Xray Account Management (VLESS / VMess / Trojan / Shadowsocks)'
+  item 7 'Monitor Active Connections'
+  item 8 'Service Controls (restart protocols)'
+  item 9 'Create Frimps Backup'
+  item 10 'System Utilities (BBR / Netflix)'
+  item 11 'Advanced Settings (domain / obfuscation)'
+  item 12 'Reboot Server'
   printf '  [%b00%b] %bExit%b\n' "$RED" "$NC" "$BOLD" "$NC"
   echo
   read_menu_option choice '  ► Select an option: ' || exit 0
@@ -231,12 +240,13 @@ while true; do
     3) hysteria2_menu ;;
     4) wireguard_menu ;;
     5) zivpn_menu ;;
-    6) bash "$script_dir/maintenance-v6.sh" monitor; pause ;;
-    7) maintenance_menu ;;
-    8) bash "$script_dir/maintenance-v6.sh" backup; pause ;;
-    9) utilities_menu ;;
-    10) settings_menu ;;
-    11) read -r -p 'Reboot server now? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && reboot ;;
+    6) bash "$script_dir/xray-menu.sh" ;;
+    7) bash "$script_dir/maintenance-v6.sh" monitor; pause ;;
+    8) maintenance_menu ;;
+    9) bash "$script_dir/maintenance-v6.sh" backup; pause ;;
+    10) utilities_menu ;;
+    11) settings_menu ;;
+    12) read -r -p 'Reboot server now? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && reboot ;;
     0) exit 0 ;;
     *) echo 'Invalid option.'; sleep 1 ;;
   esac

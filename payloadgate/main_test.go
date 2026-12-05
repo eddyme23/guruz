@@ -62,6 +62,25 @@ func TestWebSocketKeyMustBeAHeader(t *testing.T) {
 	}
 }
 
+func TestXrayTargetMatchesTransportAndXHTTPSubpaths(t *testing.T) {
+	previous := xrayRoutes
+	xrayRoutes = map[string]string{
+		"/vless-ws":     "127.0.0.1:13101",
+		"/vless-xhttp":  "127.0.0.1:13103",
+	}
+	defer func() { xrayRoutes = previous }()
+
+	for _, test := range []struct{ request, want string }{
+		{"GET /vless-ws?ed=256 HTTP/1.1", "127.0.0.1:13101"},
+		{"POST /vless-xhttp/session/part HTTP/1.1", "127.0.0.1:13103"},
+		{"GET /unknown HTTP/1.1", ""},
+	} {
+		if got := xrayTarget(strings.Fields(test.request)); got != test.want {
+			t.Errorf("xrayTarget(%q) = %q, want %q", test.request, got, test.want)
+		}
+	}
+}
+
 func TestLegacyDefersBackendAndClosesOnDisconnect(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
