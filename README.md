@@ -26,7 +26,7 @@ bash ./install-frimps.sh
 | Xray Trojan WebSocket | 443 TLS |
 | Xray VLESS REALITY + Vision | 443 TCP |
 | Xray VLESS / VMess / Trojan gRPC | 443 TLS, HTTP/2 |
-| Shadowsocks 2022 | 8388 TCP by default (Xray account required) |
+| Shadowsocks 2022 | 8388 TCP |
 | DNSTT | UDP/DoH/DoT 53 |
 | Hysteria 2 | UDP 443 |
 | WireGuard | UDP 4000 |
