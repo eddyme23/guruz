@@ -5,7 +5,7 @@ Debian 12 Recommended; run as root. The installer requests a TLS certificate for
 Installation:
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/eddyme23/eng/main/install-frimps.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/eddyme23/guruz/main/install-frimps.sh)
 ```
 
 For a downloaded archive, extract it and run:
