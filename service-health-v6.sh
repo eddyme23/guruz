@@ -20,14 +20,7 @@ listener_one() {
   done < <(grep -oE 'pid=[0-9]+' <<<"$sockets" | cut -d= -f2)
   return 1
 }
-listener() {
-  local current
-  if [[ $1 == frimps-bhttp.service && ${BHTTP_ENGINE:-} == crisdev ]]; then
-    for current in ${BHTTP_PORTS:-$3}; do listener_one "$1" "$2" "$current" || return 1; done
-    return 0
-  fi
-  listener_one "$@"
-}
+listener() { listener_one "$@"; }
 check() {
   local unit="$1" transport="$2" port="$3" failures=0 last=0 healthy=0
   # Deliberately disabled/absent services must remain disabled.
@@ -45,11 +38,7 @@ check() {
   ((now-last >= 1800)) || return 0
   printf '%s\n' "$now" >"$state/$unit.restart"
   echo "Unhealthy $unit after $failures checks; attempting recovery."
-  if [[ $unit == frimps-bhttp.service ]]; then
-    timeout 60 bash /usr/local/lib/frimps-v6/restart-bhttp.sh || { echo "Recovery failed: $unit"; return 0; }
-  else
-    timeout 30 systemctl restart "$unit" || { echo "Recovery failed: $unit"; return 0; }
-  fi
+  timeout 30 systemctl restart "$unit" || { echo "Recovery failed: $unit"; return 0; }
   if systemctl is-active --quiet "$unit" && { [[ $transport == state ]] || listener "$unit" "$transport" "$port"; }; then
     rm -f "$state/$unit.fail"; echo "Recovery verified: $unit"
   else
@@ -70,22 +59,8 @@ zivpn.service u 5667
 frimps-udp-custom.service u 36717
 frimps-socksip.service state 0
 frimps-badvpn.service state 0
-frimps-openvpn-udp.service u 1194
-frimps-openvpn-tcp.service t 1194
-frimps-openvpn-gateway.service state 0
-frimps-openvpn-stunnel.service state 0
-frimps-openvpn-bshield.service t 10081
 wg-quick@wg0.service u 4000
 nginx.service state 0
 haproxy.service t 443
 UNITS
-# These ports are configurable: read the installed production settings.
-for item in 'bhttp BHTTP_PORT frimps-bhttp.service' 'hcr HCR_PORT frimps-hcr.service' 'hcr-tls HCR_TLS_PORT frimps-hcr-tls.service'; do
-  read -r config variable unit <<<"$item"
-  file="/etc/frimps-v6/$config.env"
-  [[ -f $file ]] || continue
-  source "$file"
-  port="${!variable:-}"
-  [[ $port =~ ^[0-9]+$ ]] && check "$unit" t "$port"
-done
 exit 0

@@ -56,17 +56,6 @@ server {
     listen 127.0.0.1:9080 http2;
     server_name $domain;
 
-    location = /openvpn {
-        proxy_pass http://127.0.0.1:10081;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host \$host;
-        proxy_buffering off;
-        proxy_read_timeout 1h;
-        proxy_send_timeout 1h;
-    }
-
     location = / {
         proxy_read_timeout 1h;
         proxy_send_timeout 1h;
@@ -86,24 +75,12 @@ server {
     listen 127.0.0.1:9081;
     server_name $domain;
 
-    location = /openvpn {
-        proxy_pass http://127.0.0.1:10081;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host \$host;
-        proxy_buffering off;
-        proxy_read_timeout 1h;
-        proxy_send_timeout 1h;
-    }
-
     location = / { proxy_read_timeout 1h; proxy_send_timeout 1h; proxy_buffering off; proxy_pass http://127.0.0.1:3102; proxy_http_version 1.1; proxy_set_header Upgrade \$http_upgrade; proxy_set_header Connection "upgrade"; proxy_set_header Host \$host; }
 }
 EOF
 
 cat > "$state_dir/nginx-plain.conf" <<'EOF'
-# HAProxy routes /openvpn directly to the OpenVPN WebSocket gateway.
-# Other plain payloads go to the SSH payload gateway.
+# HAProxy routes plain payloads to the SSH payload gateway.
 EOF
 
 cat > "$state_dir/nginx-ssh-only.conf" <<'EOF'
@@ -134,7 +111,7 @@ Description=Frimps v6 SSH payload gateway
 After=network.target
 
 [Service]
-ExecStart=/usr/local/libexec/frimps-v6-payloadgate -listen 127.0.0.1:3102 -ssh-target 127.0.0.1:143 -ws-target 127.0.0.1:3103 -openvpn-target 127.0.0.1:10081
+ExecStart=/usr/local/libexec/frimps-v6-payloadgate -listen 127.0.0.1:3102 -ssh-target 127.0.0.1:143 -ws-target 127.0.0.1:3103
 Restart=on-failure
 NoNewPrivileges=true
 PrivateTmp=true

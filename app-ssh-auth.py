@@ -145,7 +145,7 @@ def backend_policy(user, key_type=None):
 def transport_policy():
     checked = []
     for unit in ('frimps-v6-tlsmux', 'frimps-v6-payloadgate', 'frimps-v6-sshws',
-                 'frimps-hcr', 'frimps-hcr-tls', 'frimps-bhttp', 'frimps-slowdns'):
+                 'frimps-slowdns'):
         result = subprocess.run(['systemctl', 'show', unit, '--no-pager', '-p', 'ExecStart', '-p', 'LoadState'],
                                 capture_output=True, text=True, timeout=30)
         text = result.stdout

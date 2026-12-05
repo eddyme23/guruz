@@ -21,20 +21,29 @@ def load(name):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--dual-stack', choices=('yes', 'no'), required=True)
-    parser.add_argument('--notrack', choices=('yes', 'no'), required=True)
+    parser.add_argument('--dual-stack', choices=('yes', 'no'))
+    parser.add_argument('--notrack', choices=('yes', 'no'))
+    parser.add_argument('--rollback', type=Path)
     args = parser.parse_args()
+    if args.rollback:
+        if args.dual_stack or args.notrack:
+            parser.error('--rollback cannot be combined with network settings')
+    elif not args.dual_stack or not args.notrack:
+        parser.error('Choose both --dual-stack and --notrack, or use --rollback')
     if sys.platform != 'linux' or os.geteuid() != 0:
         parser.error('Run as root on Linux')
     import fcntl
-    with open('/run/lock/frimps-epro.lock', 'w') as lock:
+    with open('/run/lock/frimps-slowdns.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         os.umask(0o077)
-        upgrade = load('epro-upgrade')
+        transaction = load('slowdns-network-backup')
         network = load('slowdns-network')
+        if args.rollback:
+            transaction.restore(args.rollback)
+            return
         unit = 'frimps-slowdns.service'
-        upgrade.run('systemctl', 'is-active', '--quiet', unit)
-        upgrade.run('systemctl', 'is-enabled', '--quiet', unit)
+        transaction.run('systemctl', 'is-active', '--quiet', unit)
+        transaction.run('systemctl', 'is-enabled', '--quiet', unit)
         text = Path('/etc/systemd/system', unit).read_text()
         line = re.search(r'^ExecStart=(/etc/slowdns/sldns-server .*127\.0\.0\.1:22)$', text, re.M)
         if not line:
@@ -50,10 +59,10 @@ def main():
         runtime.mkdir(parents=True, exist_ok=True)
         helper = runtime / 'slowdns-network.py'
         if helper.resolve() != (ROOT / 'slowdns-network.py').resolve():
-            upgrade.replace_file(ROOT / 'slowdns-network.py', helper)
+            transaction.replace_file(ROOT / 'slowdns-network.py', helper)
         helper.chmod(0o755)
-        config, dropin = map(Path, upgrade.NETWORK_FILES)
-        effective = upgrade.run('systemctl', 'cat', unit, capture_output=True, text=True).stdout
+        config, dropin = map(Path, transaction.NETWORK_FILES)
+        effective = transaction.run('systemctl', 'cat', unit, capture_output=True, text=True).stdout
         # Only our own existing override may be replaced.
         if len(re.findall(r'^ExecStart=', effective, re.M)) > (3 if dropin.exists() else 1):
             raise ValueError('Unexpected ExecStart overrides; review existing drop-ins')
@@ -70,27 +79,27 @@ def main():
             exists = subprocess.run(['nft', 'list', 'table', 'inet', network.TABLE], capture_output=True).returncode == 0
             prefix = 'delete table inet ' + network.TABLE + '\n' if exists else ''
             subprocess.run(['nft', '-c', '-f', '-'], input=prefix + rules, text=True, check=True, timeout=10)
-        backup = upgrade.save_backup([config, dropin], [unit])
+        backup = transaction.save_backup([config, dropin], [unit])
         print('Network change disconnects SlowDNS sessions. Backup: ' + str(backup), flush=True)
         try:
-            upgrade.run('systemctl', 'stop', unit)
+            transaction.run('systemctl', 'stop', unit)
             config.parent.mkdir(parents=True, exist_ok=True)
             dropin.parent.mkdir(parents=True, exist_ok=True)
             config.write_text(json.dumps({'endpoint': address, 'notrack': args.notrack == 'yes'}))
             config.chmod(0o600)
             dropin.write_text(rendered)
             dropin.chmod(0o644)
-            upgrade.run('systemctl', 'daemon-reload')
-            upgrade.run('systemctl', 'reset-failed', unit)
-            upgrade.run('systemctl', 'start', unit)
+            transaction.run('systemctl', 'daemon-reload')
+            transaction.run('systemctl', 'reset-failed', unit)
+            transaction.run('systemctl', 'start', unit)
             time.sleep(1)
             network.inspect(address)
-            upgrade.verify_unit(unit)
+            transaction.verify_unit(unit)
         except BaseException:
-            upgrade.restore(backup)
+            transaction.restore(backup)
             raise
         print('Applied SlowDNS networking. Existing keys, MTU and other protocols were preserved.')
-        print('Test app browsing. Rollback: bash ./apply-epro-updates.sh --rollback ' + str(backup))
+        print('Test app browsing. Rollback: bash ./configure-slowdns-network.sh --rollback ' + str(backup))
 
 
 if __name__ == '__main__':

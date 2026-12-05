@@ -28,7 +28,7 @@ class MenuServicesTest(unittest.TestCase):
     def test_every_submenu_accepts_both_back_choices_and_eof(self):
         functions = self.menu_functions()
         menus = re.findall(r"^(\w+_menu)\(\) \{\n  while true; do", functions, re.M)
-        self.assertEqual(len(menus), 10)
+        self.assertEqual(len(menus), 9)
         for menu in menus:
             for data in ("0\n", "00\n", ""):
                 with self.subTest(menu=menu, data=data):
@@ -65,9 +65,6 @@ class MenuServicesTest(unittest.TestCase):
     def test_certificate_details_prints_endpoints_without_private_credentials(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
-            (folder / 'bhttp.env').write_bytes(b'BHTTP_PORTS="90 8180 8081"\n')
-            (folder / 'hcr.env').write_bytes(b'HCR_PORT=8881\n')
-            (folder / 'hcr-tls.env').write_bytes(b'HCR_TLS_PORT=8444\n')
             (folder / 'service-options.env').write_bytes(b'V6_SLOWDNS_NS=ns.example.test\n')
             source = (ROOT / 'certificate-details.sh').read_text(encoding='utf-8')
             source = '\n'.join(line for line in source.splitlines() if not line.startswith('[[ $EUID'))
@@ -87,8 +84,8 @@ set -- account1
 """)
             result = self.run_shell(mocks + source)
             self.assertEqual(result.returncode, 0, result.stderr)
-            for expected in ('account1', 'example.test', '192.0.2.5', '90, 8180, 8081',
-                             '8881', '8444', '50001-65535', 'ns.example.test', 'Certificate'):
+            for expected in ('account1', 'example.test', '192.0.2.5',
+                             '50001-65535', 'ns.example.test', 'Certificate'):
                 self.assertIn(expected, result.stdout)
             self.assertNotIn('PRIVATE KEY', result.stdout)
             self.assertNotIn('SocksIP', result.stdout)
@@ -110,10 +107,6 @@ set -- account1
         required = re.search(r"required_units='([^']+)'", fresh).group(1).split()
         enabled = re.search(r"units='([^']+)'", self.enable_script()).group(1).split()
         self.assertFalse(set(required) - set(enabled))
-        for optional in ("frimps-hcr", "frimps-hcr-tls", "frimps-bhttp", "frimps-bhttp-alt.socket"):
-            self.assertIn(optional, enabled)
-        # The proxy service is socket-activated, and cleanup is timer-activated.
-        self.assertNotIn("frimps-bhttp-alt.service", enabled)
         self.assertNotIn("frimps-account-cleanup.service", enabled)
 
     def test_start_or_boot_enable_failure_is_not_reported_as_success(self):

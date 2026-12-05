@@ -150,6 +150,5 @@ with socket.create_connection(('127.0.0.1',443),timeout=5) as raw:
 PY_TUNNEL
 trap - ERR
 echo "Dedicated OpenSSH backend selected. Unit backups: $backup"
-echo 'Administrative SSH on 22 and HCR/BHTTP targets were not changed.'
 echo 'Existing gateway sessions disconnected. The SSH server host key differs from Dropbear; verify any client host-key prompt.'
 echo 'Test repeated TG reconnects and browsing. Roll back with: bash ./apply-ssh-capacity-fix.sh --rollback'

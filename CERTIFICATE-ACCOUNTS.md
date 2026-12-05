@@ -93,11 +93,11 @@ separate app credential store; they are not Android-generated Keystore keys.
 ENG does not modify app or Gen code. Their importer/authentication changes and
 an end-to-end app test are required before this mode can be used.
 
-Supported paths: SSH, SSH WebSocket, SSL Direct, SSL WebSocket, BHTTP, HCR plain/
-TLS, and SlowDNS/DNSTT through their configured OpenSSH backend. The transport
+Supported paths: SSH, SSH WebSocket, SSL Direct, SSL WebSocket, and SlowDNS/DNSTT
+through their configured OpenSSH backend. The transport
 itself stays unchanged. UDP Custom uses the separate generated password described above. Dropbear,
-SocksIP UDP, OpenVPN, WireGuard and Hysteria do not gain certificate support
-from this feature. Readiness checks
+SocksIP UDP, WireGuard and Hysteria do not gain certificate support from this
+feature. Readiness checks
 reject gateways still routed to Dropbear; audit before issuing credentials.
 
 The CA private key stays on the VPS and is never included in the bundle. The

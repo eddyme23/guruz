@@ -17,29 +17,20 @@ monitor() {
 }
 restart() {
   case "${1:-}" in
-    hcr) units='frimps-hcr' ;;
-    hcrtls) units='frimps-hcr-tls' ;;
-    bhttp) bash "$script_dir/restart-bhttp.sh"; return ;;
-    ssh) units='nginx haproxy frimps-v6-dropbear frimps-v6-ssh-backend frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-hcr frimps-hcr-tls frimps-bhttp frimps-bhttp-alt.socket' ;;
+    ssh) units='nginx haproxy frimps-v6-dropbear frimps-v6-ssh-backend frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux' ;;
     udp) units='frimps-v6-udp-routing frimps-slowdns hysteria1-server hysteria2-server zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip' ;;
-    openvpn) units='frimps-openvpn-nat frimps-openvpn-udp frimps-openvpn-tcp frimps-openvpn-gateway frimps-openvpn-stunnel frimps-openvpn-bshield' ;;
     wireguard) units='frimps-v6-wireguard-nat wg-quick@wg0' ;;
-    all) units='frimps-v6-dropbear frimps-v6-ssh-backend frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-hcr frimps-hcr-tls frimps-bhttp frimps-bhttp-alt.socket frimps-v6-udp-routing frimps-v6-wireguard-nat frimps-slowdns hysteria1-server hysteria2-server zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip frimps-openvpn-nat frimps-openvpn-udp frimps-openvpn-tcp frimps-openvpn-gateway frimps-openvpn-stunnel frimps-openvpn-bshield wg-quick@wg0 nginx haproxy' ;;
-    *) die 'usage: maintenance-v6.sh restart {ssh|udp|openvpn|wireguard|hcr|hcrtls|bhttp|all}' ;;
+    all) units='frimps-v6-dropbear frimps-v6-ssh-backend frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-v6-udp-routing frimps-v6-wireguard-nat frimps-slowdns hysteria1-server hysteria2-server zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip wg-quick@wg0 nginx haproxy' ;;
+    *) die 'usage: maintenance-v6.sh restart {ssh|udp|wireguard|all}' ;;
   esac
   for unit in $units; do
-    [[ $unit != frimps-bhttp-alt.socket ]] || continue
-    if [[ $unit == frimps-bhttp ]]; then
-      if systemctl cat "$unit" >/dev/null 2>&1; then bash "$script_dir/restart-bhttp.sh" || echo 'BHTTP restart failed.' >&2; fi
-      continue
-    fi
     systemctl cat "$unit" >/dev/null 2>&1 || { printf '%-45s not installed\n' "$unit"; continue; }
     systemctl try-restart "$unit" || printf '%-45s restart failed\n' "$unit"
   done
 }
 backup() {
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"; out="/root/frimps-backup-$stamp.tgz"
-  tar -czf "$out" --ignore-failed-read /etc/slowdns /etc/frimps-v6 /etc/frimps-app-auth /etc/ssh /etc/hysteria1 /etc/hysteria2 /etc/zivpn /etc/openvpn /etc/wireguard /etc/systemd/system 2>/dev/null
+  tar -czf "$out" --ignore-failed-read /etc/slowdns /etc/frimps-v6 /etc/frimps-app-auth /etc/ssh /etc/hysteria1 /etc/hysteria2 /etc/zivpn /etc/wireguard /etc/systemd/system 2>/dev/null
   chmod 600 "$out"; echo "Backup created: $out"
 }
 cleanup_json() {
@@ -56,7 +47,6 @@ cleanup() {
   cleanup_json "$state_dir/hysteria1-users.json" name hysteria1-accounts.sh
   cleanup_json "$state_dir/hysteria2-users.json" name hysteria2-accounts.sh
   cleanup_json "$state_dir/zivpn-users.json" password zivpn-accounts.sh
-  cleanup_json "$state_dir/openvpn-users.json" name openvpn-accounts.sh
   echo 'Expired Frimps-managed accounts were cleaned where configured.'
 }
 logs() {
@@ -64,9 +54,6 @@ logs() {
   local -a journal_units=()
   case "${1:-}" in
     ssh) unit='frimps-v6-sshws.service frimps-v6-payloadgate.service frimps-v6-tlsmux.service frimps-v6-ssh-backend.service' ;;
-    openvpn) unit='frimps-openvpn-gateway.service frimps-openvpn-stunnel.service frimps-openvpn-bshield.service' ;;
-    bhttp) unit='frimps-bhttp.service frimps-bhttp-alt.socket frimps-bhttp-alt.service' ;;
-    hcr) unit='frimps-hcr.service frimps-hcr-tls.service' ;;
     socksip) unit='frimps-socksip.service' ;;
     hysteria1) unit='hysteria1-server.service' ;;
     hysteria2) unit='hysteria2-server.service' ;;
@@ -74,7 +61,7 @@ logs() {
     zivpn) unit='zivpn.service' ;;
     slowdns) unit='frimps-slowdns.service' ;;
     udpcustom) unit='frimps-udp-custom.service frimps-badvpn.service' ;;
-    *) die 'usage: maintenance-v6.sh logs {ssh|openvpn|hysteria1|hysteria2|wireguard|zivpn|slowdns|udpcustom|socksip|hcr|bhttp}' ;;
+    *) die 'usage: maintenance-v6.sh logs {ssh|hysteria1|hysteria2|wireguard|zivpn|slowdns|udpcustom|socksip}' ;;
   esac
   for item in $unit; do journal_units+=(-u "$item"); done
   journalctl --no-pager -n 100 "${journal_units[@]}"

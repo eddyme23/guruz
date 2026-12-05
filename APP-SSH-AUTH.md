@@ -168,7 +168,6 @@ account, through each required transport before wider rollout.
 |---|---|
 | Direct SSH | OpenSSH 22 |
 | SSH WebSocket, SSL Direct, SSL WebSocket | Dedicated OpenSSH 2222 (current ENG default) |
-| BHTTP, HCR NTLS/TLS | OpenSSH 22 |
 | SlowDNS/DNSTT, including resolver DoH/DoT | OpenSSH 22 |
 
 Port 2222 remains loopback-only. **Dropbear 143 cannot accept these certificates.**

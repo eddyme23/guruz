@@ -412,7 +412,7 @@ def main():
     if os.name != 'posix' or os.geteuid() != 0:
         parser.error('Run this management path as root on Linux')
     import fcntl
-    with open('/run/lock/frimps-epro.lock', 'w') as lock:
+    with open('/run/lock/frimps-slowdns.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         os.umask(0o077)
         if args.action == 'stage':

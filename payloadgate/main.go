@@ -75,7 +75,7 @@ func copyTunnel(client, backend net.Conn, inbound func() error) {
 	copies.Wait()
 }
 
-func handle(client net.Conn, sshTarget, wsTarget, openvpnTarget string) {
+func handle(client net.Conn, sshTarget, wsTarget string) {
 	defer client.Close()
 	_ = client.SetDeadline(time.Now().Add(30 * time.Second))
 	reader := bufio.NewReader(client)
@@ -86,15 +86,11 @@ func handle(client net.Conn, sshTarget, wsTarget, openvpnTarget string) {
 	}
 	target := sshTarget
 	websocket := hasWebSocketKey(header)
-	request := strings.Fields(strings.SplitN(string(header), "\n", 2)[0])
-	openvpn := len(request) >= 2 && request[0] == "GET" && request[1] == "/openvpn"
-	if openvpn {
-		target = openvpnTarget
-	} else if websocket {
+	if websocket {
 		target = wsTarget
 	}
 	var firstSSH []byte
-	if !websocket && !openvpn {
+	if !websocket {
 		response := "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n"
 		if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(string(header))), "CONNECT ") {
 			response = "HTTP/1.1 200 Connection established\r\nConnection: keep-alive\r\n\r\n"
@@ -119,7 +115,7 @@ func handle(client net.Conn, sshTarget, wsTarget, openvpnTarget string) {
 		return
 	}
 	defer backend.Close()
-	if websocket || openvpn {
+	if websocket {
 		// sshws validates the upgrade and handles RFC 6455 framing.
 		_ = backend.SetWriteDeadline(time.Now().Add(15 * time.Second))
 		if _, err := backend.Write(header); err != nil {
@@ -140,7 +136,6 @@ func main() {
 	listen := flag.String("listen", "127.0.0.1:3102", "payload gateway listener")
 	sshTarget := flag.String("ssh-target", "127.0.0.1:143", "raw SSH target")
 	wsTarget := flag.String("ws-target", "127.0.0.1:3103", "SSH WebSocket target")
-	openvpnTarget := flag.String("openvpn-target", "127.0.0.1:10081", "OpenVPN HTTP upgrade target")
 	flag.Parse()
 	listener, err := net.Listen("tcp", *listen)
 	if err != nil {
@@ -153,6 +148,6 @@ func main() {
 			log.Printf("accept: %v", err)
 			continue
 		}
-		go handle(client, *sshTarget, *wsTarget, *openvpnTarget)
+		go handle(client, *sshTarget, *wsTarget)
 	}
 }

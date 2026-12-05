@@ -9,7 +9,6 @@ echo '[expected dedicated public UDP routes]'
 cat <<'EOF'
 53                SlowDNS
 443               Hysteria 2
-1194              OpenVPN
 4000              WireGuard
 6000-19999        ZiVPN public range
 20000-50000       Hysteria 1 public range
@@ -19,7 +18,7 @@ EOF
 echo
 echo '[dedicated UDP listeners]'
 # Filter in ss itself: BadVPN creates many ephemeral outbound UDP sockets.
-ss -lunp '( sport = :53 or sport = :443 or sport = :1194 or sport = :4000 or sport = :5667 or sport = :36712 or sport = :36717 )' || true
+ss -lunp '( sport = :53 or sport = :443 or sport = :4000 or sport = :5667 or sport = :36712 or sport = :36717 )' || true
 echo '[BadVPN UDP socket count, including outbound sockets]'
 ss -Hlunp 2>/dev/null | awk '/badvpn-udpgw/ {n++} END {print n+0}' || true
 echo
@@ -41,7 +40,7 @@ echo '[review rule]'
 echo 'The managed policy reserves UDP Custom exclusively:'
 echo '50001-65535; SocksIP uses 1195-3999.'
 echo 'Dedicated direct listeners must have an earlier nat ACCEPT exception so a legacy catch-all DNAT cannot capture them.'
-echo 'This audit does not alter OpenVPN, Hysteria 1, Hysteria 2, or any firewall rule.'
+echo 'This audit does not alter Hysteria 1, Hysteria 2, or any firewall rule.'
 
 port="${1:-53000}"
 [[ "$port" =~ ^[1-9][0-9]{0,4}$ ]] && ((port <= 65535)) || { echo 'public port must be 1-65535' >&2; exit 1; }
@@ -49,7 +48,6 @@ echo
 printf '[selected public UDP port: %s]\n' "$port"
 if ((port == 53)); then echo 'This port belongs to SlowDNS.'
 elif ((port == 443)); then echo 'This port belongs to Hysteria 2.'
-elif ((port == 1194)); then echo 'This port belongs to OpenVPN.'
 elif ((port == 4000)); then echo 'This port belongs to WireGuard.'
 elif ((port >= 6000 && port <= 19999)); then echo 'This port belongs to ZiVPN.'
 elif ((port >= 20000 && port <= 50000)); then echo 'This port belongs to Hysteria 1.'

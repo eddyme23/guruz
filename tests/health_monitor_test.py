@@ -49,7 +49,7 @@ test "$restarts" = 2
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_all_account_writers_lock_before_store_access(self):
-        for protocol in ("ssh", "wireguard", "hysteria1", "hysteria2", "openvpn", "zivpn"):
+        for protocol in ("ssh", "wireguard", "hysteria1", "hysteria2", "zivpn"):
             source = (ROOT / (protocol + "-accounts.sh")).read_text(encoding="utf-8")
             self.assertLess(source.index("flock -w 30 9"), source.index('store='))
 

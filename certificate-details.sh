@@ -34,19 +34,6 @@ if jq -e '.udpCustom.password | type == "string" and length > 0' "$bundle" >/dev
 else
   printf '  UDP Custom : renew this certificate account to provision its private UDP credential\n'
 fi
-if [[ -s "$state_dir/bhttp.env" ]]; then
-  source "$state_dir/bhttp.env"
-  ports="${BHTTP_PORTS:-${BHTTP_PORT:-}}"
-  [[ -z $ports ]] || printf '  BHTTP      : %s:%s\n' "$ipv4" "${ports// /, }"
-fi
-if [[ -s "$state_dir/hcr.env" ]]; then
-  source "$state_dir/hcr.env"
-  printf '  HCR NTLS   : %s:%s\n' "$ipv4" "${HCR_PORT:-8881}"
-fi
-if [[ -s "$state_dir/hcr-tls.env" ]]; then
-  source "$state_dir/hcr-tls.env"
-  printf '  HCR TLS    : %s:%s\n' "$domain" "${HCR_TLS_PORT:-8444}"
-fi
 slowdns_ns='Not configured'
 if [[ -r "$state_dir/service-options.env" ]]; then
   source "$state_dir/service-options.env"
