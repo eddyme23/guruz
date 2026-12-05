@@ -200,27 +200,9 @@ protocol_logs_menu() {
 
 ssh_menu() {
   while true; do
-    clear; menu_title 'SSH ACCOUNT MANAGEMENT'; item 1 'Create SSH account'; item 2 'Renew SSH account'; item 3 'Delete SSH account'; item 4 'List SSH accounts'; item 5 'App certificate accounts'; back_item
+    clear; menu_title 'SSH ACCOUNT MANAGEMENT'; item 1 'Create SSH account'; item 2 'Renew SSH account'; item 3 'Delete SSH account'; item 4 'List SSH accounts'; back_item
     read_menu_option x '  ► Option: ' || return
-    case "$x" in 1) ask_account; bash "$script_dir/ssh-accounts.sh" create "$account" "$validity"; pause;; 2) ask_account; bash "$script_dir/ssh-accounts.sh" renew "$account" "$validity"; pause;; 3) bash "$script_dir/ssh-accounts.sh" choose-delete; pause;; 4) bash "$script_dir/ssh-accounts.sh" list; pause;; 5) app_cert_menu;; 0) return;; *) echo 'Invalid option.'; sleep 1;; esac
-  done
-}
-
-app_cert_menu() {
-  while true; do
-    clear; menu_title 'APP CERTIFICATE ACCOUNTS'
-    item 1 'Create certificate account'; item 2 'Renew certificate account'; item 3 'Revoke certificate account'; item 4 'List certificate accounts'; item 5 'Export certificate for Gen'; item 6 'Import existing certificate JSON'; item 7 'Show certificate connection details'; back_item
-    read_menu_option x '  ► Option: ' || return
-    case "$x" in
-      1) ask_account; bash "$script_dir/certificate-accounts.sh" create "$account" "$validity"; pause ;;
-      2) ask_account; bash "$script_dir/certificate-accounts.sh" renew "$account" "$validity"; pause ;;
-      3) read -r -p 'Certificate account name: ' account; bash "$script_dir/app-ssh-auth.sh" revoke "$account" certificate-account; pause ;;
-      4) bash "$script_dir/app-ssh-auth.sh" bundle-list; pause ;;
-      5) read -r -p 'Certificate account name: ' account; bash "$script_dir/app-ssh-auth.sh" bundle-export "$account"; pause ;;
-      6) ask_account; bash "$script_dir/certificate-accounts.sh" import "$account" "$validity"; pause ;;
-      7) read -r -p 'Certificate account name: ' account; bash "$script_dir/certificate-details.sh" "$account"; pause ;;
-      0) return ;; *) echo 'Invalid option.'; sleep 1 ;;
-    esac
+    case "$x" in 1) ask_account; bash "$script_dir/ssh-accounts.sh" create "$account" "$validity"; pause;; 2) ask_account; bash "$script_dir/ssh-accounts.sh" renew "$account" "$validity"; pause;; 3) bash "$script_dir/ssh-accounts.sh" choose-delete; pause;; 4) bash "$script_dir/ssh-accounts.sh" list; pause;; 0) return;; *) echo 'Invalid option.'; sleep 1;; esac
   done
 }
 

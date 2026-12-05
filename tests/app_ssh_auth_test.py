@@ -11,7 +11,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 KEYGEN = shutil.which('ssh-keygen')
@@ -69,162 +69,9 @@ class AppSshAuthTest(unittest.TestCase):
         stack.enter_context(patch.object(self.m, 'account', return_value=(self.user, self.expiry)))
         stack.enter_context(patch.object(self.m, 'backend_policy'))
         stack.enter_context(patch.object(self.m, 'transport_policy'))
-        stack.enter_context(patch.object(self.m, 'configure_udp_password', return_value=dict(
-            authMethod='password', username='eddy', password='synthetic-udp-secret', portRange='50001-65535')))
-        stack.enter_context(patch.object(self.m, 'disable_udp_password'))
         stack.enter_context(patch.object(self.m, 'authority', return_value=self.public))
         stack.enter_context(patch.object(self.m, 'authorized_file', self.authorized))
         return stack
-
-    def bundle_args(self):
-        return argparse.Namespace(username='eddy', days=365, host_key=self.base / 'device.pub')
-
-    def test_generated_bundle_has_matching_private_key_and_restricted_signed_certificate(self):
-        with self.patches(), patch.dict(sys.modules, {'pwd': SimpleNamespace(getpwnam=lambda _: self.user)}), patch.object(self.m, 'policy_module') as policy, patch.object(
-                self.m, 'pin_policy', return_value={'genPolicy': {'SSHAuthMethod': 'device_certificate'}}):
-            path = self.m.create_bundle(self.bundle_args())
-            data = json.loads(path.read_text())
-            policy.return_value.set_mode.assert_called_once()
-            self.assertTrue(data['privateKeyIncluded'])
-            self.assertEqual(data['type'], 'eng-ssh-account-bundle')
-            self.assertEqual(data['genPolicy']['SSHAuthMethod'], 'account_certificate')
-            self.assertNotIn('PRIVATE KEY', json.dumps(self.m.read_db()))
-            self.assertNotIn('synthetic-udp-secret', json.dumps(self.m.read_db()))
-            self.assertEqual(data['udpCustom']['password'], 'synthetic-udp-secret')
-            private = self.auth / 'check-key'
-            private.write_bytes(data['privateKey'].encode())
-            if os.name != 'nt':
-                private.chmod(0o600)
-                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
-            from cryptography.hazmat.primitives import serialization
-            key = serialization.load_ssh_private_key(data['privateKey'].encode(), password=None)
-            public = key.public_key().public_bytes(serialization.Encoding.OpenSSH,
-                                                   serialization.PublicFormat.OpenSSH).decode()
-            self.assertEqual(self.m.public_key(public), data['publicKey'])
-            cert = self.auth / 'check-cert.pub'
-            cert.write_text(data['certificate'])
-            detail = subprocess.run([KEYGEN, '-L', '-f', str(cert)], check=True,
-                                   capture_output=True, text=True).stdout
-            self.assertIn('force-command /bin/false', detail)
-            self.assertIn('permit-port-forwarding', detail)
-            self.assertNotIn('permit-pty', detail)
-            self.assertLessEqual(datetime.fromisoformat(data['validBefore']), self.expiry)
-            self.assertNotEqual(data['privateKey'], (self.auth / 'ca').read_text())
-            self.m.revoke(argparse.Namespace(username='eddy', device='certificate-account'))
-            self.assertFalse(path.exists())
-            self.m.disable_udp_password.assert_called_once_with('eddy')
-            with self.assertRaises((ValueError, FileNotFoundError)):
-                self.m.read_bundle('eddy')
-
-    def test_bundle_renewal_preserves_identity_key_and_rejects_revocation(self):
-        with self.patches(), patch.dict(sys.modules, {'pwd': SimpleNamespace(getpwnam=lambda _: self.user)}), patch.object(self.m, 'policy_module'), patch.object(
-                self.m, 'pin_policy', return_value={'genPolicy': {}}):
-            args = self.bundle_args()
-            args.days = 1
-            path = self.m.create_bundle(args)
-            old = json.loads(path.read_text())
-            args.days = 2
-            self.m.renew_bundle(args)
-            new = json.loads(path.read_text())
-            self.assertEqual(new['privateKey'], old['privateKey'])
-            self.assertEqual(new['deviceId'], old['deviceId'])
-            self.assertGreater(new['validBefore'], old['validBefore'])
-            self.assertEqual(len(self.m.read_db()['devices']), 1)
-            self.m.revoke(argparse.Namespace(username='eddy', device='certificate-account'))
-            with self.assertRaises((ValueError, FileNotFoundError)):
-                self.m.renew_bundle(args)
-
-    def test_bundle_policy_failure_leaves_no_usable_credential(self):
-        with self.patches(), patch.dict(sys.modules, {'pwd': SimpleNamespace(getpwnam=lambda _: self.user)}), patch.object(self.m, 'policy_module') as policy, patch.object(
-                self.m, 'pin_policy', return_value={'genPolicy': {}}):
-            policy.return_value.set_mode.side_effect = ValueError('sshd validation failed')
-            with self.assertRaisesRegex(ValueError, 'sshd validation'):
-                self.m.create_bundle(self.bundle_args())
-            self.assertFalse(self.m.bundle_path('eddy').exists())
-            self.assertEqual(self.m.read_db()['devices'][0]['status'], 'revoked')
-            self.assertEqual(self.content, self.before)
-
-    def test_bundle_renewal_write_failure_restores_trust_and_old_export(self):
-        with self.patches(), patch.object(self.m, 'policy_module'), patch.object(
-                self.m, 'pin_policy', return_value={'genPolicy': {}}):
-            args = self.bundle_args()
-            args.days = 1
-            path = self.m.create_bundle(args)
-            previous_file, previous_db, previous_keys = path.read_bytes(), self.m.read_db(), self.content
-            atomic = self.m.atomic
-            def fail_bundle(target, data):
-                if Path(target) == path:
-                    raise OSError('disk full')
-                return atomic(target, data)
-            args.days = 2
-            with patch.object(self.m, 'atomic', side_effect=fail_bundle), self.assertRaises(OSError):
-                self.m.renew_bundle(args)
-            self.assertEqual(path.read_bytes(), previous_file)
-            self.assertEqual(self.m.read_db(), previous_db)
-            self.assertEqual(self.content, previous_keys)
-
-    def test_certificate_account_list_filters_phone_keys_and_marks_expiry(self):
-        import io
-        from contextlib import redirect_stdout
-        past = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
-        future = self.expiry.isoformat()
-        self.m.save_db({'version': 1, 'devices': [
-            dict(username='old-phone', device='phone1', status='active', validBefore=future),
-            dict(username='active', device='certificate-account', status='active', validBefore=future),
-            dict(username='expired', device='certificate-account', status='active', validBefore=past),
-            dict(username='revoked', device='certificate-account', status='revoked', validBefore=future)]})
-        output = io.StringIO()
-        with redirect_stdout(output):
-            self.m.list_certificate_accounts()
-        self.assertNotIn('old-phone', output.getvalue())
-        self.assertIn('active\tactive', output.getvalue())
-        self.assertIn('expired\texpired', output.getvalue())
-        self.assertIn('revoked\trevoked', output.getvalue())
-
-    def test_pasted_bundle_validation_requires_private_key_and_rejects_oversize(self):
-        import io
-        data = dict(schema=1, type='eng-ssh-account-bundle', authMethod='openssh-user-certificate',
-                    privateKeyIncluded=True, privateKey='test-fixture',
-                    publicKey=self.m.public_key((self.base / 'device-ecdsa.pub').read_text()))
-        self.assertEqual(self.m.read_pasted_bundle(io.StringIO(json.dumps(data) + '\nEND\n')), data)
-        for changed in (dict(data, privateKeyIncluded=False), dict(data, type='wrong')):
-            with self.assertRaises(ValueError):
-                self.m.read_pasted_bundle(io.StringIO(json.dumps(changed)))
-        with self.assertRaises(ValueError):
-            self.m.read_pasted_bundle(io.StringIO('x' * 65537))
-
-    @unittest.skipIf(os.name == 'nt', 'native Windows OpenSSH rejects imported fixture file ACLs')
-    def test_pasted_bundle_reuses_key_but_gets_local_identity_and_ca(self):
-        args = self.bundle_args()
-        args.bundle_data = dict(privateKey=(self.base / 'device-ecdsa').read_text(),
-                                publicKey=(self.base / 'device-ecdsa.pub').read_text())
-        with self.patches(), patch.object(self.m, 'policy_module'), patch.object(
-                self.m, 'pin_policy', return_value={'genPolicy': {}}):
-            path = self.m.create_bundle(args)
-            data = json.loads(path.read_text())
-            self.assertEqual(data['publicKey'], self.m.public_key(args.bundle_data['publicKey']))
-            self.assertEqual(data['caPublicKey'], self.public)
-            self.assertEqual(data['username'], 'eddy')
-            self.assertEqual(data['udpCustom']['username'], 'eddy')
-
-    def test_pasted_mismatched_key_never_authorizes_a_certificate(self):
-        args = self.bundle_args()
-        args.bundle_data = dict(privateKey='fixture', publicKey=(self.base / 'device-ecdsa.pub').read_text())
-        with self.patches(), patch.object(self.m, 'policy_module'), patch.object(
-                self.m, 'pin_policy', return_value={'genPolicy': {}}), patch.object(
-                self.m, 'run', return_value=SimpleNamespace(stdout=(self.base / 'device.pub').read_text())):
-            with self.assertRaisesRegex(ValueError, 'do not match'):
-                self.m.create_bundle(args)
-            self.assertEqual(self.m.read_db()['devices'], [])
-            self.assertFalse(self.m.bundle_path('eddy').exists())
-
-    def test_udp_secret_is_hashed_without_plaintext_process_arguments(self):
-        with patch.object(self.m.subprocess, 'run', return_value=SimpleNamespace(stdout='$6$salt$hash')) as execute, patch.object(self.m, 'run') as run:
-            value = self.m.configure_udp_password('eddy')
-            self.assertGreaterEqual(len(value['password']), 40)
-            self.assertEqual(execute.call_args.kwargs['input'], value['password'] + '\n')
-            self.assertNotIn(value['password'], str(execute.call_args.args))
-            run.assert_called_once_with('usermod', '-p', '$6$salt$hash', 'eddy')
 
     def test_real_certificate_signing_expiry_and_restricted_forwarding(self):
         with self.patches():

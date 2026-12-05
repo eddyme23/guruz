@@ -13,10 +13,8 @@ Play Integrity, hardware attestation, or proof that an uploaded key was
 created by your app. Enrollment approval is an operator trust decision.
 Do not describe this feature as app-only enforcement in the app/generator.
 
-> This page describes the existing phone-generated device-key mode. For the
-> requested ENG-generated credential imported into Gen, use
-> [Certificate accounts](CERTIFICATE-ACCOUNTS.md). That separate mode intentionally
-> exports the account private key; this device-key mode does not.
+> This page describes the phone-generated device-key mode. The account private
+> key stays on the client and is not generated or exported by ENG.
 
 ## Credential model
 
@@ -31,8 +29,9 @@ Do not describe this feature as app-only enforcement in the app/generator.
   is still required, but the app need not prompt for its password.
 - The account's `.ssh/authorized_keys` gets one principal-scoped CA entry.
   Existing entries are preserved. No global CA trust or root certificate
-  access is introduced. Certificate-only accounts instead use a root-owned
-  per-account allowlist under `/etc/ssh/frimps-app-keys/`. Symlinks, unsafe ownership/write permissions and
+  access is introduced. The optional certificate-only policy for an existing
+  account uses a root-owned per-account allowlist under `/etc/ssh/frimps-app-keys/`.
+  Symlinks, unsafe ownership/write permissions and
   hard-linked authorized_keys files are rejected before writing.
   The home must belong to the managed account; root-owned/custom homes need
   review rather than automatic permission changes.
@@ -199,8 +198,9 @@ The `enroll`/`export` output has this versioned public contract:
 }
 ```
 
-1. Add an explicit certificate account mode alongside the existing password
-   mode. Preserve existing generator/profile fields and password clients.
+1. Add an explicit device-certificate authentication mode alongside the
+   existing password mode. Preserve existing generator/profile fields and
+   password clients.
 2. Generate a unique key on the device. Prefer a non-exportable Android
    Keystore P-256 key **if** the SSH library can sign with it and support the
    ECDSA OpenSSH certificate format. Ed25519 is also accepted by ENG.
@@ -227,5 +227,3 @@ login, TCP forwarding, wrong key/user, expiry, device revocation, reconnects,
 and password-client compatibility on a Linux VPS through every transport.
 Local tests use real OpenSSH certificate signing/inspection, but the Windows
 development host cannot establish the Linux sshd/PAM end-to-end result.
-
-Operator-generated certificate accounts and private Gen bundles: [Certificate accounts](CERTIFICATE-ACCOUNTS.md).
