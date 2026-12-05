@@ -71,7 +71,7 @@ func TestLegacyDefersBackendAndClosesOnDisconnect(t *testing.T) {
 	server, client := net.Pipe()
 	defer client.Close()
 	done := make(chan struct{})
-	go func() { defer close(done); handle(server, listener.Addr().String(), "unused", "unused") }()
+	go func() { defer close(done); handle(server, listener.Addr().String(), "unused") }()
 	client.SetDeadline(time.Now().Add(3 * time.Second))
 	if _, err = io.WriteString(client, "GET / HTTP/1.1\r\nHost: example.com\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n"); err != nil {
 		t.Fatal(err)
