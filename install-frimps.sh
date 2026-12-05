@@ -4,8 +4,8 @@
 # then enables all Frimps-managed services for boot.
 set -euo pipefail
 
-repo_url='https://github.com/eddyme23/eng.git'
-repo_dir=/root/eng
+repo_url='https://github.com/eddyme23/guruz.git'
+repo_dir=/root/guruz
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 state_dir=/etc/frimps-v6
 
