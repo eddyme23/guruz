@@ -22,13 +22,7 @@ bash ./install-frimps.sh
 | OpenSSH | 22 |
 | SSH WebSocket | 80, 8080, 8880, 2082, 2086 |
 | SSH SSL and SSH WebSocket TLS | 443 |
-| OpenVPN Websocket | 80, 8080, 8880; path `/openvpn` |
-| OpenVPN TLS | 8433; path `/openvpn` |
-| OpenVPN | TCP/UDP 1194 |
-| BHTTP | 90, 8081, 8180 |
-| HCR | 8881 NTLS / 8444 TLS |
 | DNSTT | UDP/DoH/DoT 53 |
-| VayDNS | UDP/DoH/DoT 53 |
 | Hysteria 2 | UDP 443 |
 | WireGuard | UDP 4000 |
 | ZiVPN | UDP 6000-19999 |
