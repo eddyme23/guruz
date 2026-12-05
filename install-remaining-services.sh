@@ -18,7 +18,7 @@ cat > /etc/systemd/system/frimps-v6-udp-routing.service <<'EOF'
 Description=Frimps v6 ordered UDP ingress policy
 After=network-online.target
 Wants=network-online.target
-Before=wg-quick@wg0.service frimps-openvpn-udp.service hysteria2-server.service
+Before=wg-quick@wg0.service hysteria2-server.service
 
 [Service]
 Type=oneshot

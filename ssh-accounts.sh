@@ -114,8 +114,8 @@ case "$action" in
     ((selection >= 1 && selection <= ${#names[@]})) || { echo 'Invalid selection. Returning to SSH menu.'; exit 0; }
     exec "$0" delete "${names[$((selection-1))]}"
     ;;
-  create|create-certificate|renew|delete|cleanup) ;;
-  *) die "action must be create, create-certificate, renew, delete, list, choose-delete, or cleanup" ;;
+  create|renew|delete|cleanup) ;;
+  *) die "action must be create, renew, delete, list, choose-delete, or cleanup" ;;
 esac
 
 if [[ "$action" == "cleanup" ]]; then
@@ -132,7 +132,7 @@ fi
 
 valid_user "$user" || die "invalid username"
 case "$action" in
-  create|create-certificate)
+  create)
     valid_days "$days" || die "days must be a positive integer"
     managed "$user" && die "account already managed by v6"
     if account_uid_by_name "$user" >/dev/null; then
@@ -141,11 +141,7 @@ case "$action" in
       lookup_status=$?
       [[ $lookup_status -eq 3 ]] || die "Linux account lookup failed"
     fi
-    if [[ $action == create-certificate ]]; then
-      password="$(openssl rand -hex 48)"
-    else
-      read -r -p "Password for $user: " password
-    fi
+    read -r -p "Password for $user: " password
     [[ -n "$password" ]] || die "empty passwords are not allowed"
     expiry="$(date -u -d "+$days days" +%F)"
     hash="$(printf '%s' "$password" | openssl passwd -6 -stdin)"
@@ -155,11 +151,6 @@ case "$action" in
       die "account creation failed and was rolled back"
     fi
     commit "$(jq --arg name "$user" --arg expiry "$expiry" '. + [{name:$name,expiresAt:$expiry}]' "$store")"
-    if [[ $action == create-certificate ]]; then
-      unset password hash
-      echo "Created certificate account identity: $user (no customer password)."
-      exit 0
-    fi
     domain="$(jq -r '.primaryDomain // empty' "$state_dir/routes.json")"
     slowdns_ns='Not configured'; [[ -r "$state_dir/service-options.env" ]] && source "$state_dir/service-options.env" && slowdns_ns="${V6_SLOWDNS_NS:-$slowdns_ns}"
     slowdns_ip="$(slowdns_public_ipv4)"
@@ -173,31 +164,6 @@ case "$action" in
     printf '  %bExpiry%b     : %b%s%b\n' "$WHITE" "$NC" "$YELLOW" "$expiry" "$NC"
     printf '%b--------------------------------------------------------------%b\n' "$CYAN" "$NC"
     printf '  SSH Port   : 22, 143\n  Dropbear   : 143 (local)\n  SSL/TLS    : 443\n  SSL/WS     : 443\n  WebSocket  : 80, 8080, 8880, 2082, 2086\n  SlowDNS    : 53/UDP\n  UDP Custom : 50001-65535 (UDP)\n  SocksIP UDP: 1195-3999 (UDP)\n'
-    if [[ -s "$state_dir/bhttp.env" ]] && systemctl is-active --quiet frimps-bhttp.service; then
-      source "$state_dir/bhttp.env"
-      bhttp_ports="${BHTTP_PORTS:-$BHTTP_PORT}"
-      printf '  BHTTP      : %s:%s (BHTTP client)\n' "$slowdns_ip" "${bhttp_ports// /, }"
-    fi
-    if [[ -s "$state_dir/hcr.env" ]] || systemctl cat frimps-hcr.service >/dev/null 2>&1; then
-      HCR_PORT=8881
-      if [[ -s "$state_dir/hcr.env" ]]; then
-        source "$state_dir/hcr.env"
-      else
-        detected_port="$(systemctl cat frimps-hcr.service 2>/dev/null | sed -nE 's/.*--listen :([0-9]+).*/\1/p' | head -n 1)"
-        HCR_PORT="${detected_port:-8881}"
-      fi
-      printf '  HCR NTLS   : %s:%s (HTTP Custom HCR)\n' "$slowdns_ip" "$HCR_PORT"
-    fi
-    if [[ -s "$state_dir/hcr-tls.env" ]] || systemctl cat frimps-hcr-tls.service >/dev/null 2>&1; then
-      HCR_TLS_PORT=8444
-      if [[ -s "$state_dir/hcr-tls.env" ]]; then
-        source "$state_dir/hcr-tls.env"
-      else
-        detected_port="$(systemctl cat frimps-hcr-tls.service 2>/dev/null | sed -nE 's/.*--listen :([0-9]+).*/\1/p' | head -n 1)"
-        HCR_TLS_PORT="${detected_port:-8444}"
-      fi
-      printf '  HCR TLS    : %s:%s (HTTP Custom HCR)\n' "$domain" "$HCR_TLS_PORT"
-    fi
     printf '%b--------------------------------------------------------------%b\n' "$CYAN" "$NC"
     printf '  %bPayload HTTP:%b\n  %bGET / HTTP/1.1[crlf]Host: %s[crlf]Connection: Upgrade[crlf]Upgrade: websocket[crlf][crlf]%b\n\n' "$BOLD" "$NC" "$YELLOW" "$domain" "$NC"
     printf '  %bPayload Enhanced:%b\n  %bGET / HTTP/1.1[crlf]Host: bug.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: %s[crlf]Connection: Upgrade[crlf]Upgrade: websocket[crlf][crlf]%b\n' "$BOLD" "$NC" "$YELLOW" "$domain" "$NC"

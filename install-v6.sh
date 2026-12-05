@@ -28,9 +28,9 @@ cat > "$state_dir/routes.json" <<EOF
 {
   "schema": 1,
   "primaryDomain": "$domain",
-  "protocols": ["ssh", "slowdns", "udp-custom", "socksip", "openvpn", "wireguard", "zivpn", "hysteria1", "hysteria2"],
+  "protocols": ["ssh", "slowdns", "udp-custom", "socksip", "wireguard", "zivpn", "hysteria1", "hysteria2"],
   "ssh": {"payloadPorts": [80, 8080, 8880], "wsNtlsPorts": [80, 8080, 8880, 2082, 2086], "tlsPort": 443},
-  "udpPriority": ["slowdns", "hysteria2", "openvpn", "wireguard", "zivpn", "hysteria1", "socksip", "udp-custom"],
+  "udpPriority": ["slowdns", "hysteria2", "wireguard", "zivpn", "hysteria1", "socksip", "udp-custom"],
   "udpCustomRanges": ["50001-65535"],
   "socksipRanges": ["1195-3999"]
 }

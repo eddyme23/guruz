@@ -17,7 +17,7 @@ sync_routes_metadata() {
   local routes="$state_dir/routes.json" tmp
   [[ -s "$routes" ]] && command -v jq >/dev/null 2>&1 || return 0
   tmp="$(mktemp "$state_dir/.routes.json.XXXXXX")"
-  jq '.udpCustomRanges = ["50001-65535"] | .socksipRanges = ["1195-3999"] | .protocols = ["ssh", "slowdns", "udp-custom", "socksip", "openvpn", "wireguard", "zivpn", "hysteria1", "hysteria2"] | .udpPriority = ["slowdns", "hysteria2", "openvpn", "wireguard", "zivpn", "hysteria1", "socksip", "udp-custom"]' "$routes" > "$tmp"
+  jq '.udpCustomRanges = ["50001-65535"] | .socksipRanges = ["1195-3999"] | .protocols = ["ssh", "slowdns", "udp-custom", "socksip", "wireguard", "zivpn", "hysteria1", "hysteria2"] | .udpPriority = ["slowdns", "hysteria2", "wireguard", "zivpn", "hysteria1", "socksip", "udp-custom"]' "$routes" > "$tmp"
   chmod 600 "$tmp"
   mv "$tmp" "$routes"
 }
@@ -38,7 +38,7 @@ nft_apply() {
 table ip frimps_v6_udp {
  chain prerouting {
   type nat hook prerouting priority dstnat; policy accept;
-  iifname "$public_if" udp dport { 53, 443, 1194, 4000 } accept
+  iifname "$public_if" udp dport { 53, 443, 4000 } accept
   iifname "$public_if" udp dport 6000-19999 dnat to :5667
   iifname "$public_if" udp dport 20000-50000 dnat to :36712
   iifname "$public_if" udp dport 1195-3999 dnat to 169.254.240.2

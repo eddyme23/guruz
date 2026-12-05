@@ -28,29 +28,19 @@ for unit in \
   frimps-v6-dropbear frimps-v6-sshws \
   frimps-v6-payloadgate frimps-v6-tlsmux \
   frimps-v6-udp-routing \
-  frimps-v6-wireguard-nat frimps-openvpn-nat \
-  frimps-openvpn-udp frimps-openvpn-tcp frimps-openvpn-gateway \
-  frimps-openvpn-stunnel frimps-openvpn-bshield hysteria1-server \
+  frimps-v6-wireguard-nat hysteria1-server \
   hysteria2-server wg-quick@wg0 frimps-slowdns zivpn frimps-badvpn \
   frimps-udp-custom nginx haproxy; do
   service_check "$unit"
 done
-for port in 80 443 8080 8880 2082 2086 1194 8433 10081; do listener_check tcp "$port"; done
-for port in 53 443 1194 4000 5667 36712 36717; do listener_check udp "$port"; done
+for port in 80 443 8080 8880 2082 2086; do listener_check tcp "$port"; done
+for port in 53 443 4000 5667 36712 36717; do listener_check udp "$port"; done
 config_check grep -Eq '^[a-fA-F0-9]{64}$' /etc/slowdns/server.pub
 config_check grep -Eq -- '-udp ([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)?:53 .* 127\.0\.0\.1:22' /etc/systemd/system/frimps-slowdns.service
-config_check grep -qx 'dev tun-ovpn-tcp' /etc/openvpn/server/frimps-tcp.conf
-config_check grep -qx 'server 10.8.0.0 255.255.255.0' /etc/openvpn/server/frimps-tcp.conf
-config_check grep -qx 'dev tun-ovpn-udp' /etc/openvpn/server/frimps-udp.conf
-config_check grep -qx 'server 10.9.0.0 255.255.255.0' /etc/openvpn/server/frimps-udp.conf
-config_check grep -qx 'push "dhcp-option DNS 1.1.1.1"' /etc/openvpn/server/frimps-tcp.conf
-config_check grep -qx 'push "dhcp-option DNS 1.0.0.1"' /etc/openvpn/server/frimps-tcp.conf
 if compgen -G '/etc/wireguard/clients/*.conf' >/dev/null; then
   config_check grep -Rqx 'DNS = 1.1.1.1, 1.0.0.1' /etc/wireguard/clients
 fi
-config_check grep -qx 'TIMEOUTclose = 0' /etc/openvpn/frimps-stunnel.conf
 config_check test "$(sysctl -n net.ipv4.ip_forward 2>/dev/null || true)" = 1
-config_check nft list table ip frimps_v6_ovpn
 # A listening UDP socket can still be shadowed by another NAT base chain.
 # Include the routing/key/backend audit before declaring installation healthy.
 config_check bash "$script_dir/slowdns-audit.sh" --local

@@ -10,7 +10,6 @@ import json
 import os
 from pathlib import Path
 import re
-import secrets
 import stat
 import struct
 import subprocess
@@ -145,7 +144,7 @@ def backend_policy(user, key_type=None):
 def transport_policy():
     checked = []
     for unit in ('frimps-v6-tlsmux', 'frimps-v6-payloadgate', 'frimps-v6-sshws',
-                 'frimps-hcr', 'frimps-hcr-tls', 'frimps-bhttp', 'frimps-slowdns'):
+                 'frimps-slowdns'):
         result = subprocess.run(['systemctl', 'show', unit, '--no-pager', '-p', 'ExecStart', '-p', 'LoadState'],
                                 capture_output=True, text=True, timeout=30)
         text = result.stdout
@@ -264,7 +263,7 @@ def authorized_file(user):
 def enroll(args):
     user, account_expiry = account(args.username)
     identifier(args.device)
-    if not 1 <= args.days <= (3650 if getattr(args, 'generated_bundle', False) else 90):
+    if not 1 <= args.days <= 90:
         raise ValueError('Certificate validity must be 1â€“90 days, capped by account expiry')
     db = read_db()
     previous_db = json.loads(json.dumps(db))
@@ -299,7 +298,7 @@ def enroll(args):
 
 def sign_device(username, label, public, days, not_after, identity=None):
     """Shared signer; callers authorize enrollment and commit trust separately."""
-    if not 1 <= days <= 3650:
+    if not 1 <= days <= 90:
         raise ValueError('Invalid certificate validity')
     identifier(username)
     identifier(label)
@@ -352,8 +351,6 @@ def revoke(args):
         user = None
     if user is not None and (user.pw_uid < 1000 or user.pw_uid == 65534):
         raise ValueError('Refusing a root/system account')
-    if user is not None and record['device'] == 'certificate-account':
-        disable_udp_password(args.username)
     record['status'] = 'revoked'
     record['revokedAt'] = datetime.now(timezone.utc).isoformat()
     if user is None:
@@ -369,7 +366,8 @@ def revoke(args):
                 write(before)
                 save_db(previous_db)
                 raise
-    path = bundle_path(args.username)
+    # Delete any private bundle left by the retired account-certificate workflow.
+    path = legacy_bundle_path(args.username)
     if path.exists() and not path.is_symlink():
         if json.loads(path.read_text()).get('deviceId') == record['id']:
             path.unlink()
@@ -412,156 +410,14 @@ def purge_account(username):
         path.chmod(0o644)
 
 
-def bundle_path(username):
+def legacy_bundle_path(username):
+    """Locate a retired private export only so revocation can remove it."""
     return AUTH / ('bundle-' + identifier(username) + '.json')
-
-
-def read_bundle(username):
-    path = bundle_path(username)
-    if path.is_symlink():
-        raise ValueError('Unsafe bundle path')
-    data = json.loads(path.read_text())
-    matches = [d for d in read_db()['devices'] if d['username'] == username and
-               d['id'] == data['deviceId'] and d['status'] == 'active']
-    if len(matches) != 1:
-        raise ValueError('Certificate account has been revoked or removed')
-    return data, matches[0]
-
-
-def read_pasted_bundle(stream):
-    chunks = []
-    size = 0
-    while True:
-        line = stream.readline(65537)
-        if not line or line.strip() == 'END':
-            break
-        size += len(line.encode('utf-8'))
-        if size > 65536:
-            raise ValueError('Pasted bundle exceeds 64 KiB')
-        chunks.append(line)
-    data = json.loads(''.join(chunks))
-    if (not isinstance(data, dict) or data.get('schema') != 1 or
-            data.get('type') != 'eng-ssh-account-bundle' or
-            data.get('authMethod') != 'openssh-user-certificate' or
-            data.get('privateKeyIncluded') is not True or
-            not isinstance(data.get('privateKey'), str) or
-            not isinstance(data.get('publicKey'), str)):
-        raise ValueError('Paste a complete ENG account bundle including its matching private key')
-    if public_key(data['publicKey']).split()[0] != 'ecdsa-sha2-nistp256':
-        raise ValueError('Imported account keys must be P-256')
-    return data
-
-
-def disable_udp_password(username):
-    # Account revocation must also invalidate the UDP password carried in JSON.
-    run('usermod', '-L', identifier(username))
-
-
-def configure_udp_password(username):
-    password = secrets.token_urlsafe(36)
-    # No plaintext secret in process arguments or public account output.
-    result = subprocess.run(['openssl', 'passwd', '-6', '-stdin'], input=password + '\n',
-                            capture_output=True, text=True, check=True, timeout=30)
-    hashed = result.stdout.strip()
-    if not re.fullmatch(r'\$6\$[^\s:]+', hashed):
-        raise ValueError('Failed to generate UDP password hash')
-    run('usermod', '-p', hashed, identifier(username))
-    return dict(authMethod='password', username=username, password=password,
-                portRange='50001-65535')
-
-
-def create_bundle(args):
-    # Caller explicitly requests certificate-only policy for this managed identity.
-    account(args.username)
-    if not 1 <= args.days <= 3650:
-        raise ValueError('Certificate validity must be 1-3650 days')
-    if any(d['username'] == args.username for d in read_db()['devices']):
-        raise ValueError('Account already has credentials; renew or use a new account name')
-    if bundle_path(args.username).exists() or bundle_path(args.username).is_symlink():
-        raise ValueError('Bundle already exists')
-    pins = pin_policy(args.username, args.host_key)
-    pins['genPolicy']['SSHAuthMethod'] = 'account_certificate'
-    with tempfile.TemporaryDirectory(dir=AUTH) as directory:
-        key = Path(directory) / 'account'
-        imported = getattr(args, 'bundle_data', None)
-        if imported is None:
-            run(KEYGEN, '-q', '-t', 'ecdsa', '-b', '256', '-N', '', '-f', key)
-        else:
-            atomic(key, imported['privateKey'].replace('\r\n', '\n').encode())
-            actual = public_key(run(KEYGEN, '-y', '-P', '', '-f', key).stdout)
-            if actual != public_key(imported['publicKey']):
-                raise ValueError('Imported private and public keys do not match')
-            # Foreign CAs are never trusted. Root explicitly imports the key;
-            # ENG issues a NEW local certificate with the selected name/expiry.
-            atomic(Path(str(key) + '.pub'), (actual + '\n').encode())
-        result = enroll(SimpleNamespace(username=args.username, device='certificate-account',
-                         public_key=Path(str(key) + '.pub'), days=args.days, generated_bundle=True))
-        try:
-            policy_module().set_mode(manager(), args.username, 'certificates-only')
-            result.update(type='eng-ssh-account-bundle', privateKeyIncluded=True,
-                          privateKey=key.read_text(), genPolicy=pins['genPolicy'])
-            result['udpCustom'] = configure_udp_password(args.username)
-            atomic(bundle_path(args.username), (json.dumps(result, indent=2) + '\n').encode())
-        except BaseException:
-            revoke(SimpleNamespace(username=args.username, device='certificate-account'))
-            raise
-    return bundle_path(args.username)
-
-
-def renew_bundle(args):
-    data, old = read_bundle(args.username)
-    user, expiry = account(args.username)
-    backend_policy(user, old['publicKey'].split()[0])
-    transport_policy()
-    # Preserve the key and identity so Gen can replace the credential predictably.
-    record = sign_device(args.username, old['device'], old['publicKey'], args.days, expiry, old['id'])
-    db = read_db()
-    previous = json.loads(json.dumps(db))
-    db['devices'] = [record if d['id'] == old['id'] else d for d in db['devices']]
-    data.update(package(record, authority()))
-    data.update(type='eng-ssh-account-bundle', privateKeyIncluded=True)
-    with authorized_file(user) as (before, write):
-        try:
-            write(edit_lines(before, record['id'], entry(record, authority())))
-            save_db(db)
-            policy_module().sync(manager(), db, args.username)
-            if 'udpCustom' not in data:
-                data['udpCustom'] = configure_udp_password(args.username)
-            atomic(bundle_path(args.username), (json.dumps(data, indent=2) + '\n').encode())
-        except BaseException:
-            write(before)
-            save_db(previous)
-            policy_module().sync(manager(), previous, args.username)
-            raise
-    return bundle_path(args.username)
-
-
-def list_certificate_accounts():
-    now = datetime.now(timezone.utc)
-    rows = []
-    for record in read_db()['devices']:
-        if record['device'] != 'certificate-account':
-            continue
-        status = record['status']
-        if status == 'active' and datetime.fromisoformat(record['validBefore']) <= now:
-            status = 'expired'
-        rows.append((record['username'], status, record['validBefore']))
-    if not rows:
-        print('No certificate accounts found.')
-        return
-    print('ACCOUNT\tSTATUS\tCERTIFICATE EXPIRY (UTC)')
-    for row in rows:
-        print(*row, sep='\t')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='action', required=True)
-    for action in ('bundle-create', 'bundle-import', 'bundle-renew', 'bundle-export', 'bundle-check'):
-        bundle = commands.add_parser(action)
-        bundle.add_argument('username')
-        bundle.add_argument('--days', type=int, default=30)
-        bundle.add_argument('--host-key', type=Path, default=Path('/etc/ssh/ssh_host_ed25519_key.pub'))
     approve = commands.add_parser('enroll')
     approve.add_argument('username')
     approve.add_argument('device')
@@ -571,7 +427,6 @@ def main():
     cancel.add_argument('username')
     cancel.add_argument('device')
     commands.add_parser('list')
-    commands.add_parser('bundle-list')
     audit = commands.add_parser('audit')
     audit.add_argument('username')
     pins = commands.add_parser('pins')
@@ -589,9 +444,6 @@ def main():
     args = parser.parse_args()
     if sys.platform != 'linux' or os.geteuid() != 0:
         parser.error('Run as root on the Linux VPS')
-    if args.action == 'bundle-import':
-        print('Paste ENG JSON, then END on its own line. A new local certificate will be issued.', file=sys.stderr)
-        args.bundle_data = read_pasted_bundle(sys.stdin)
     import fcntl
     os.umask(0o077)
     if AUTH.is_symlink():
@@ -610,24 +462,10 @@ def main():
             fcntl.flock(accounts_lock, fcntl.LOCK_EX)
         lock = stack.enter_context((AUTH / 'lock').open('a'))
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if args.action in ('bundle-create', 'bundle-import'):
-            print('Private Gen bundle saved:', create_bundle(args))
-        elif args.action == 'bundle-renew':
-            print('Renewed private Gen bundle saved:', renew_bundle(args))
-        elif args.action == 'bundle-check':
-            read_bundle(args.username)
-        elif args.action == 'bundle-export':
-            account(args.username)
-            data, _ = read_bundle(args.username)
-            if datetime.fromisoformat(data['validBefore']) <= datetime.now(timezone.utc):
-                raise ValueError('Certificate expired; renew first')
-            print(json.dumps(data, indent=2))
-        elif args.action == 'enroll':
+        if args.action == 'enroll':
             print(json.dumps(enroll(args), indent=2))
         elif args.action == 'revoke':
             revoke(args)
-        elif args.action == 'bundle-list':
-            list_certificate_accounts()
         elif args.action == 'list':
             for d in read_db()['devices']:
                 print(d['username'], d['device'], d['status'], d['validBefore'], sep='\t')

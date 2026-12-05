@@ -8,7 +8,7 @@ import (
 )
 
 func TestClassifyPreservesStream(t *testing.T) {
-	for _, tc := range []struct{ data, target string }{{"SSH-2.0-client\r\n", "ssh"}, {"GET / HTTP/1.1\r\n", "http"}, {"GET /openvpn HTTP/1.1\r\n", "http"}} {
+	for _, tc := range []struct{ data, target string }{{"SSH-2.0-client\r\n", "ssh"}, {"GET / HTTP/1.1\r\n", "http"}} {
 		t.Run(tc.target+tc.data[:3], func(t *testing.T) {
 			server, client := net.Pipe()
 			defer server.Close()

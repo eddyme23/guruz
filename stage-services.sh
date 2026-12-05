@@ -90,8 +90,7 @@ set -euo pipefail
 # optional services that have not been installed on a particular server.
 for unit in \
   frimps-v6-tlsmux.service \
-  hysteria1-server.service hysteria2-server.service zivpn.service \
-  frimps-openvpn-stunnel.service; do
+  hysteria1-server.service hysteria2-server.service zivpn.service; do
   systemctl try-restart "$unit" || true
 done
 EOF

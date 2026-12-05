@@ -57,14 +57,11 @@ show_ports() {
   printf '  %b%-7s%b %-18s  %b%-6s%b %-12s  %b%-7s%b %bONLINE%b\n' "$WHITE" "IP:" "$NC" "$server_ip" "$WHITE" "Time:" "$NC" "$now" "$WHITE" "Status:" "$NC" "$GREEN" "$NC"
   printf '%b--------------------------- PROTOCOL PORTS --------------------------%b\n' "$RED" "$NC"
   port_row 'SSH:' '22 , 143' 'System-DNS:' '53'
-  port_row 'SSL:' '443' 'SSH WS TLS:' '443'
+  port_row 'SSL / SSH WS TLS:' '443' 'WireGuard:' '4000 UDP'
   port_row 'SSH Payload:' '80, 8080, 8880' 'Hysteria 2:' '443 UDP'
   port_row 'SSH WS:' '80,8080,8880,2082,2086' 'BadVPN:' '7300'
   port_row 'Hysteria 1:' '20000-50000' 'ZiVPN:' '6000-19999'
   port_row 'UDPCustom:' '50001-65535 UDP' 'SocksIP:' '1195-3999 UDP'
-  port_row 'OpenVPN:' '1194 TCP/UDP' 'OVPN SSL:' '8433'
-  port_row 'OVPN WS:' '80,8080,8880,443 TLS' 'WireGuard:' '4000 UDP'
-  port_row 'BHTTP:' "$(if [[ -r "$state_dir/bhttp.env" ]]; then source "$state_dir/bhttp.env"; ports="${BHTTP_PORTS:-$BHTTP_PORT}"; printf '%s TCP' "${ports// /, }"; else printf 'not installed'; fi)" 'HCR:' '8881 NTLS / 8444 TLS'
   printf '%b-------------------------- SYSTEM RESOURCES -------------------------%b\n' "$RED" "$NC"
   printf '  %bRAM Used:%b  %-15s  %bCPU Used:%b  %-13s  %bBuffer:%b  %s\n' "$WHITE" "$NC" "$ram" "$WHITE" "$NC" "$cpu" "$WHITE" "$NC" "$buffer"
   line
@@ -83,25 +80,6 @@ wireguard_menu() {
       5) pick_account_store "$state_dir/wireguard-users.json" name WireGuard && bash "$script_dir/wireguard-accounts.sh" link "$account"; pause ;;
       6) pick_account_store "$state_dir/wireguard-users.json" name WireGuard && bash "$script_dir/wireguard-accounts.sh" config "$account"; pause ;;
       7) bash "$script_dir/wireguard-accounts.sh" cleanup; pause ;;
-      0) return ;; *) echo 'Invalid option.'; sleep 1 ;;
-    esac
-  done
-}
-
-openvpn_menu() {
-  while true; do
-    clear; menu_title 'OPENVPN ACCOUNT MANAGEMENT'
-    item 1 'Create OpenVPN account'; item 2 'Renew OpenVPN account'; item 3 'Reset OpenVPN password'; item 4 'Delete OpenVPN account'; item 5 'List OpenVPN accounts'; item 6 'Show generator details'; item 7 'Show generic .ovpn profile'; item 8 'Remove expired OpenVPN accounts'; back_item
-    read_menu_option x '  ► Option: ' || return
-    case "$x" in
-      1) ask_account; V6_DOMAIN="$(primary_domain)" bash "$script_dir/openvpn-accounts.sh" create "$account" "$validity"; pause ;;
-      2) pick_account_store "$state_dir/openvpn-users.json" name OpenVPN && { read -r -p 'Validity (days): ' validity; bash "$script_dir/openvpn-accounts.sh" renew "$account" "$validity"; }; pause ;;
-      3) pick_account_store "$state_dir/openvpn-users.json" name OpenVPN && bash "$script_dir/openvpn-accounts.sh" reset-password "$account"; pause ;;
-      4) pick_account_store "$state_dir/openvpn-users.json" name OpenVPN && bash "$script_dir/openvpn-accounts.sh" delete "$account"; pause ;;
-      5) bash "$script_dir/openvpn-accounts.sh" list; pause ;;
-      6) bash "$script_dir/openvpn-accounts.sh" generator; pause ;;
-      7) cat /etc/openvpn/client-template.ovpn 2>/dev/null || echo 'OpenVPN is not installed.'; pause ;;
-      8) bash "$script_dir/openvpn-accounts.sh" cleanup; pause ;;
       0) return ;; *) echo 'Invalid option.'; sleep 1 ;;
     esac
   done
@@ -184,10 +162,18 @@ utilities_menu() {
 maintenance_menu() {
   while true; do
     clear; menu_title 'SERVICE CONTROLS'
-    item 1 'Restart SSH services'; item 2 'Restart UDP services'; item 3 'Restart OpenVPN services'; item 4 'Restart WireGuard'; item 5 'Restart all Frimps services'; item 6 'Create managed-state backup'; item 7 'Remove expired managed accounts'; item 8 'View protocol logs'; back_item
+    item 1 'Restart SSH services'; item 2 'Restart UDP services'; item 3 'Restart WireGuard'; item 4 'Restart all Frimps services'; item 5 'Create managed-state backup'; item 6 'Remove expired managed accounts'; item 7 'View protocol logs'; back_item
     read_menu_option x '  ► Option: ' || return
     case "$x" in
-      1) bash "$script_dir/maintenance-v6.sh" restart ssh; pause;; 2) bash "$script_dir/maintenance-v6.sh" restart udp; pause;; 3) bash "$script_dir/maintenance-v6.sh" restart openvpn; pause;; 4) bash "$script_dir/maintenance-v6.sh" restart wireguard; pause;; 5) read -r -p 'Restart all managed services? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/maintenance-v6.sh" restart all; pause;; 6) bash "$script_dir/maintenance-v6.sh" backup; pause;; 7) read -r -p 'Remove expired managed accounts? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/maintenance-v6.sh" cleanup; pause;; 8) protocol_logs_menu;; 0) return;; *) printf '%bInvalid option.%b\n' "$RED" "$NC"; sleep 1;;
+      1) bash "$script_dir/maintenance-v6.sh" restart ssh; pause;;
+      2) bash "$script_dir/maintenance-v6.sh" restart udp; pause;;
+      3) bash "$script_dir/maintenance-v6.sh" restart wireguard; pause;;
+      4) read -r -p 'Restart all managed services? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/maintenance-v6.sh" restart all; pause;;
+      5) bash "$script_dir/maintenance-v6.sh" backup; pause;;
+      6) read -r -p 'Remove expired managed accounts? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/maintenance-v6.sh" cleanup; pause;;
+      7) protocol_logs_menu;;
+      0) return;;
+      *) printf '%bInvalid option.%b\n' "$RED" "$NC"; sleep 1;;
     esac
   done
 }
@@ -195,37 +181,28 @@ maintenance_menu() {
 protocol_logs_menu() {
   while true; do
     clear; menu_title 'PROTOCOL LOGS (LAST 100 LINES)'
-    item 1 'SSH bridge'; item 2 'OpenVPN transports'; item 3 'Hysteria 1'; item 4 'Hysteria 2'; item 5 'WireGuard'; item 6 'ZiVPN'; item 7 'SlowDNS'; item 8 'UDP Custom / BadVPN'; item 9 'SocksIP UDP'; item 10 'HCR NTLS / TLS'; item 11 'BHTTP'; back_item
+    item 1 'SSH bridge'; item 2 'Hysteria 1'; item 3 'Hysteria 2'; item 4 'WireGuard'; item 5 'ZiVPN'; item 6 'SlowDNS'; item 7 'UDP Custom / BadVPN'; item 8 'SocksIP UDP'; back_item
     read_menu_option x '  ► Option: ' || return
     case "$x" in
-      1) bash "$script_dir/maintenance-v6.sh" logs ssh; pause;; 2) bash "$script_dir/maintenance-v6.sh" logs openvpn; pause;; 3) bash "$script_dir/maintenance-v6.sh" logs hysteria1; pause;; 4) bash "$script_dir/maintenance-v6.sh" logs hysteria2; pause;; 5) bash "$script_dir/maintenance-v6.sh" logs wireguard; pause;; 6) bash "$script_dir/maintenance-v6.sh" logs zivpn; pause;; 7) bash "$script_dir/maintenance-v6.sh" logs slowdns; pause;; 8) bash "$script_dir/maintenance-v6.sh" logs udpcustom; pause;; 9) bash "$script_dir/maintenance-v6.sh" logs socksip; pause;; 10) bash "$script_dir/maintenance-v6.sh" logs hcr; pause;; 11) bash "$script_dir/maintenance-v6.sh" logs bhttp; pause;; 0) return;; *) printf '%bInvalid option.%b\n' "$RED" "$NC"; sleep 1;;
+      1) bash "$script_dir/maintenance-v6.sh" logs ssh; pause;;
+      2) bash "$script_dir/maintenance-v6.sh" logs hysteria1; pause;;
+      3) bash "$script_dir/maintenance-v6.sh" logs hysteria2; pause;;
+      4) bash "$script_dir/maintenance-v6.sh" logs wireguard; pause;;
+      5) bash "$script_dir/maintenance-v6.sh" logs zivpn; pause;;
+      6) bash "$script_dir/maintenance-v6.sh" logs slowdns; pause;;
+      7) bash "$script_dir/maintenance-v6.sh" logs udpcustom; pause;;
+      8) bash "$script_dir/maintenance-v6.sh" logs socksip; pause;;
+      0) return;;
+      *) printf '%bInvalid option.%b\n' "$RED" "$NC"; sleep 1;;
     esac
   done
 }
 
 ssh_menu() {
   while true; do
-    clear; menu_title 'SSH ACCOUNT MANAGEMENT'; item 1 'Create SSH account'; item 2 'Renew SSH account'; item 3 'Delete SSH account'; item 4 'List SSH accounts'; item 5 'App certificate accounts'; back_item
+    clear; menu_title 'SSH ACCOUNT MANAGEMENT'; item 1 'Create SSH account'; item 2 'Renew SSH account'; item 3 'Delete SSH account'; item 4 'List SSH accounts'; back_item
     read_menu_option x '  ► Option: ' || return
-    case "$x" in 1) ask_account; bash "$script_dir/ssh-accounts.sh" create "$account" "$validity"; pause;; 2) ask_account; bash "$script_dir/ssh-accounts.sh" renew "$account" "$validity"; pause;; 3) bash "$script_dir/ssh-accounts.sh" choose-delete; pause;; 4) bash "$script_dir/ssh-accounts.sh" list; pause;; 5) app_cert_menu;; 0) return;; *) echo 'Invalid option.'; sleep 1;; esac
-  done
-}
-
-app_cert_menu() {
-  while true; do
-    clear; menu_title 'APP CERTIFICATE ACCOUNTS'
-    item 1 'Create certificate account'; item 2 'Renew certificate account'; item 3 'Revoke certificate account'; item 4 'List certificate accounts'; item 5 'Export certificate for Gen'; item 6 'Import existing certificate JSON'; item 7 'Show certificate connection details'; back_item
-    read_menu_option x '  ► Option: ' || return
-    case "$x" in
-      1) ask_account; bash "$script_dir/certificate-accounts.sh" create "$account" "$validity"; pause ;;
-      2) ask_account; bash "$script_dir/certificate-accounts.sh" renew "$account" "$validity"; pause ;;
-      3) read -r -p 'Certificate account name: ' account; bash "$script_dir/app-ssh-auth.sh" revoke "$account" certificate-account; pause ;;
-      4) bash "$script_dir/app-ssh-auth.sh" bundle-list; pause ;;
-      5) read -r -p 'Certificate account name: ' account; bash "$script_dir/app-ssh-auth.sh" bundle-export "$account"; pause ;;
-      6) ask_account; bash "$script_dir/certificate-accounts.sh" import "$account" "$validity"; pause ;;
-      7) read -r -p 'Certificate account name: ' account; bash "$script_dir/certificate-details.sh" "$account"; pause ;;
-      0) return ;; *) echo 'Invalid option.'; sleep 1 ;;
-    esac
+    case "$x" in 1) ask_account; bash "$script_dir/ssh-accounts.sh" create "$account" "$validity"; pause;; 2) ask_account; bash "$script_dir/ssh-accounts.sh" renew "$account" "$validity"; pause;; 3) bash "$script_dir/ssh-accounts.sh" choose-delete; pause;; 4) bash "$script_dir/ssh-accounts.sh" list; pause;; 0) return;; *) echo 'Invalid option.'; sleep 1;; esac
   done
 }
 
@@ -238,14 +215,13 @@ while true; do
   item 2 'Hysteria 1 Account Management (UDP)'
   item 3 'Hysteria 2 Account Management (UDP)'
   item 4 'WireGuard Account Management (UDP)'
-  item 5 'OpenVPN Account Management (OpenVPN3)'
-  item 6 'ZiVPN Account Management (UDP)'
-  item 7 'Monitor Active Connections'
-  item 8 'Service Controls (restart protocols)'
-  item 9 'Create Frimps Backup'
-  item 10 'System Utilities (BBR / Netflix)'
-  item 11 'Advanced Settings (domain / obfuscation)'
-  item 12 'Reboot Server'
+  item 5 'ZiVPN Account Management (UDP)'
+  item 6 'Monitor Active Connections'
+  item 7 'Service Controls (restart protocols)'
+  item 8 'Create Frimps Backup'
+  item 9 'System Utilities (BBR / Netflix)'
+  item 10 'Advanced Settings (domain / obfuscation)'
+  item 11 'Reboot Server'
   printf '  [%b00%b] %bExit%b\n' "$RED" "$NC" "$BOLD" "$NC"
   echo
   read_menu_option choice '  ► Select an option: ' || exit 0
@@ -254,14 +230,13 @@ while true; do
     2) hysteria1_menu ;;
     3) hysteria2_menu ;;
     4) wireguard_menu ;;
-    5) openvpn_menu ;;
-    6) zivpn_menu ;;
-    7) bash "$script_dir/maintenance-v6.sh" monitor; pause ;;
-    8) maintenance_menu ;;
-    9) bash "$script_dir/maintenance-v6.sh" backup; pause ;;
-    10) utilities_menu ;;
-    11) settings_menu ;;
-    12) read -r -p 'Reboot server now? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && reboot ;;
+    5) zivpn_menu ;;
+    6) bash "$script_dir/maintenance-v6.sh" monitor; pause ;;
+    7) maintenance_menu ;;
+    8) bash "$script_dir/maintenance-v6.sh" backup; pause ;;
+    9) utilities_menu ;;
+    10) settings_menu ;;
+    11) read -r -p 'Reboot server now? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && reboot ;;
     0) exit 0 ;;
     *) echo 'Invalid option.'; sleep 1 ;;
   esac

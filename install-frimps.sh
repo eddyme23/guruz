@@ -91,7 +91,7 @@ apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y \
   ca-certificates curl wget git jq openssl unzip tar \
   iproute2 nftables net-tools procps dnsutils cron \
-  nginx haproxy dropbear-bin openssh-server openvpn easy-rsa stunnel4 \
+  nginx haproxy dropbear-bin openssh-server \
   nodejs npm golang-go wireguard-tools python3 \
   certbot python3-certbot-dns-cloudflare
 
@@ -182,13 +182,12 @@ bash "$script_dir/validate-v6.sh"
 bash "$script_dir/stage-services.sh"
 V6_CONFIRM_TEST_VPS=YES V6_ALLOW_ACTIVE_V6=YES V6_FRESH_INSTALL=YES bash "$script_dir/activate-test-vps.sh"
 
-note 'Configuring OpenVPN, WireGuard, UDP services, and Hysteria'
+note 'Configuring WireGuard, UDP services, and Hysteria'
 bash "$script_dir/install-remaining-services.sh"
 # Hysteria 1 deliberately requires the ordered UDP routing unit.  Start that
 # prerequisite immediately after staging it, before creating the first H1
 # account (which enables and starts the H1 service).
 systemctl enable --now frimps-v6-udp-routing.service
-bash "$script_dir/openvpn-install.sh"
 bash "$script_dir/hysteria1-install.sh"
 bash "$script_dir/hysteria1-accounts.sh" speed 1000 1000
 # Match the GF installation model: Hysteria 1's initial account identifier and
@@ -207,9 +206,6 @@ bash "$script_dir/slowdns-install.sh"
 bash "$script_dir/zivpn-install.sh"
 bash "$script_dir/udp-custom-install.sh"
 bash "$script_dir/socksip-install.sh"
-if [[ ${V6_INSTALL_BHTTP:-1} == 1 ]]; then bash "$script_dir/bhttp-install.sh"; fi
-if [[ ${V6_INSTALL_HCR:-1} == 1 ]]; then bash "$script_dir/hcr-install.sh"; fi
-if [[ ${V6_INSTALL_HCR_TLS:-1} == 1 ]]; then bash "$script_dir/hcr-tls-install.sh"; fi
 
 # Use the same dedicated backend verified by repeated app reconnects.
 # Preserve an already selected backend when resuming an interrupted install.
@@ -229,10 +225,7 @@ note 'Removing conflicting legacy UDP rules after service startup'
 bash "$script_dir/apply-legacy-udp-fix.sh"
 bash "$script_dir/postflight-v6.sh"
 
-required_units='ssh cron frimps-health.timer certbot.timer frimps-account-cleanup.timer frimps-v6-ssh-backend frimps-v6-dropbear frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-v6-udp-routing frimps-v6-wireguard-nat frimps-openvpn-nat frimps-openvpn-udp frimps-openvpn-tcp frimps-openvpn-gateway frimps-openvpn-stunnel frimps-openvpn-bshield hysteria1-server hysteria2-server wg-quick@wg0 frimps-slowdns zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip nginx haproxy'
-if [[ ${V6_INSTALL_BHTTP:-1} == 1 ]]; then required_units+=' frimps-bhttp'; fi
-if [[ ${V6_INSTALL_HCR:-1} == 1 ]]; then required_units+=' frimps-hcr'; fi
-if [[ ${V6_INSTALL_HCR_TLS:-1} == 1 ]]; then required_units+=' frimps-hcr-tls'; fi
+required_units='ssh cron frimps-health.timer certbot.timer frimps-account-cleanup.timer frimps-v6-ssh-backend frimps-v6-dropbear frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-v6-udp-routing frimps-v6-wireguard-nat hysteria1-server hysteria2-server wg-quick@wg0 frimps-slowdns zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip nginx haproxy'
 failed_units=()
 required_units+=' frimps-firewall-migration'
 for unit in $required_units; do

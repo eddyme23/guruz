@@ -8,10 +8,9 @@ The official compiler checksum is pinned from https://go.dev/dl/?mode=json.
 Source/dependency downloads are disabled during compilation. The first install
 needs network access for the compiler archive and time/RAM to compile it.
 
-The old SLDNS download and ePro SlowDNS upgrade have been retired. HCR is
-unchanged. Existing ePro backups can still be restored. Diagnostic, key,
-MTU and network helpers remain relevant and are retained. No SlipGate manager,
-SOCKS server, DNS router, Xray, Reality or independent VayDNS server is installed.
+The old SLDNS download path has been retired. Diagnostic,
+key, MTU and network helpers remain relevant and are retained. No SlipGate
+manager, SOCKS server, DNS router, Xray or Reality server is installed.
 
 The isolated stage/activate commands below remain available for manual comparisons.
 Fresh installs create only the production SlowDNS service, enabled for boot.
@@ -186,9 +185,8 @@ Backups are root-private. Rollback refuses paths outside its backup root and
 unexpected manifest destinations, and verifies saved file checksums before
 stopping any service. A first-stage rollback removes created test
 files and leaves production alone. Roll back multiple changes in reverse
-order; do not mix this and ePro activation without recording each backup.
-The SlowDNS installer now builds this same pinned engine. The retired ePro
-SlowDNS updater cannot overwrite it. Inspect the running binary hash when
+order; record the backup for each change.
+The SlowDNS installer now builds this same pinned engine. Inspect the running binary hash when
 comparing manual rollbacks or custom service modifications.
 
 ## Validation limits
@@ -206,17 +204,10 @@ probes passing with Google DoH/DoT and Cloudflare DoH/DoT. Cloudflare
 recovery checks passed after Wi-Fi cycles with mobile fallback available.
 These are selected-path results, not a guarantee for every carrier.
 
-VayDNS clients also passed selected tests with **DNSTT compatibility enabled**.
-This does not install a VayDNS server or support its compatibility-OFF wire
-protocol. The same DNSTT nameserver, public key and SSH credentials apply.
-TG/Gen's new-profile engine default is a client setting and does not change
-ENG's server implementation. VayDNS DoH was slower in the reported samples.
-
 Still pending: 15–30 minute sessions, the earlier connected-but-stalled
 condition, recovery after a complete network outage without mobile fallback,
 and sustained browser/media tests. The operator selected this engine as the fresh-install default after the live
-comparison. These remaining app/resolver acceptance tests still apply; no
-independent VayDNS service is introduced.
+comparison. These remaining app/resolver acceptance tests still apply.
 
 ### Local validation
 
