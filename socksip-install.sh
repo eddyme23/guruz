@@ -3,9 +3,13 @@ set -euo pipefail
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
 [[ $EUID -eq 0 ]] || { echo 'run as root' >&2; exit 1; }
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+apt_get() { apt-get -o DPkg::Lock::Timeout=1800 "$@"; }
 case "$(uname -m)" in x86_64|amd64) ;; *) echo 'SocksIP upstream binary requires Linux x86_64' >&2; exit 1 ;; esac
-apt-get update
-apt-get install -y curl iproute2 nftables ca-certificates
+if ! command -v curl >/dev/null 2>&1 || ! command -v ip >/dev/null 2>&1 || \
+   ! command -v nft >/dev/null 2>&1 || ! command -v update-ca-certificates >/dev/null 2>&1; then
+  apt_get update
+  apt_get install -y curl iproute2 nftables ca-certificates
+fi
 install -d -m 700 /etc/frimps-socksip
 download="$(mktemp /etc/frimps-socksip/.udpServer.XXXXXX)"
 trap 'rm -f "$download"' EXIT

@@ -3,13 +3,14 @@ set -euo pipefail
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
 [[ $EUID -eq 0 ]] || { echo 'run as root' >&2; exit 1; }
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+apt_get() { apt-get -o DPkg::Lock::Timeout=1800 "$@"; }
 [[ -s /etc/frimps-v6/routes.json ]] || { echo 'install Frimps first' >&2; exit 1; }
 backup="/var/backups/frimps-v6/udp-$(date -u +%Y%m%dT%H%M%SZ)"
 install -d -m 700 "$backup" /usr/local/libexec
 cp /etc/frimps-v6/routes.json "$backup/routes.json"
 if ! command -v nft >/dev/null 2>&1; then
-  apt-get update
-  apt-get install -y nftables
+  apt_get update
+  apt_get install -y nftables
 fi
 nft list ruleset > "$backup/nftables.rules"
 # Read-only snapshot if a previous release installed iptables; do not install it.

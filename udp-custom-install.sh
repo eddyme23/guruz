@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo 'run as root' >&2; exit 1; }
-apt-get update && apt-get install -y curl
+apt_get() { apt-get -o DPkg::Lock::Timeout=1800 "$@"; }
+if ! command -v curl >/dev/null 2>&1; then
+  apt_get update
+  apt_get install -y curl
+fi
 if ! command -v badvpn-udpgw >/dev/null 2>&1; then
   case "$(uname -m)" in
     x86_64|amd64) badvpn_url='https://www.dropbox.com/s/jo6qznzwbsf1xhi/badvpn-udpgw64' ;;

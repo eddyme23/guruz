@@ -11,6 +11,8 @@ state_dir=/etc/frimps-v6
 
 die() { printf 'Frimps installer: %s\n' "$*" >&2; exit 1; }
 note() { printf '\n==> %s\n' "$*"; }
+# First-boot unattended upgrades may hold dpkg while the installer is running.
+apt_get() { apt-get -o DPkg::Lock::Timeout=1800 "$@"; }
 valid_host() { [[ "$1" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$ ]]; }
 valid_token() { [[ "$1" =~ ^[A-Za-z0-9._-]{12,128}$ ]]; }
 valid_zivpn_password() { [[ "$1" =~ ^[A-Za-z0-9._-]{1,64}$ ]]; }
@@ -35,8 +37,8 @@ ask() {
 if [[ ! -f "$script_dir/install-v6.sh" ]]; then
   command -v apt-get >/dev/null || die 'supported only on Debian 12'
   note 'Fetching the Frimps repository'
-  apt-get update
-  DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl git
+  apt_get update
+  DEBIAN_FRONTEND=noninteractive apt_get install -y ca-certificates curl git
   if [[ -d "$repo_dir/.git" ]]; then
     [[ "$(git -C "$repo_dir" remote get-url origin)" == "$repo_url" ]] || die "repository origin does not match $repo_url"
     git -C "$repo_dir" pull --ff-only origin main
@@ -87,8 +89,8 @@ enable_bbr="$(ask 'Enable native kernel BBR when available (yes/no)' 'yes')"
 [[ "$enable_bbr" =~ ^(yes|no)$ ]] || die 'answer yes or no for BBR'
 
 note 'Installing Debian dependencies'
-apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get install -y \
+apt_get update
+DEBIAN_FRONTEND=noninteractive apt_get install -y \
   ca-certificates curl wget git jq openssl unzip tar \
   iproute2 nftables net-tools procps dnsutils cron \
   nginx haproxy dropbear-bin openssh-server \
@@ -126,7 +128,7 @@ install_singbox() {
   [[ "$version" =~ ^v[0-9] ]] || die 'could not determine sing-box release'
   asset="sing-box_${version#v}_linux_amd64.deb"
   download_release_asset SagerNet sing-box "$asset" "$temp/sing-box.deb"
-  dpkg -i "$temp/sing-box.deb" || apt-get -f install -y
+  apt_get install -y "$temp/sing-box.deb"
   sing-box version >/dev/null
   rm -rf "$temp"
 }
