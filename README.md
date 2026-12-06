@@ -37,6 +37,6 @@ bash ./install-frimps.sh
 | BadVPN | 7300 |
 
 
-Menu: `frimps-v6-menu` or `menu`. The SlowDNS DNS public key is shown on the main screen after installation and under SSH Account Management.
+Menu: `frimps-v6-menu` or `menu`. The SlowDNS DNS public key is shown after creating an SSH account and under SSH Account Management.
 
 Xray account and transport details: [XRAY.md](XRAY.md).
