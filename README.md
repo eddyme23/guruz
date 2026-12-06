@@ -27,7 +27,7 @@ bash ./install-frimps.sh
 | Xray VLESS REALITY + Vision | 443 TCP |
 | Xray VLESS / VMess / Trojan gRPC | 443 TLS, HTTP/2 |
 | Shadowsocks 2022 | 8388 TCP |
-| DNSTT | UDP/DoH/DoT 53 |
+| DNSTT / SlowDNS | UDP 53 to OpenSSH 22 |
 | Hysteria 2 | UDP 443 |
 | WireGuard | UDP 4000 |
 | ZiVPN | UDP 6000-19999 |
@@ -37,6 +37,6 @@ bash ./install-frimps.sh
 | BadVPN | 7300 |
 
 
-Menu: `frimps-v6-menu` or `menu`.
+Menu: `frimps-v6-menu` or `menu`. The SlowDNS DNS public key is shown on the main screen after installation and under SSH Account Management.
 
 Xray account and transport details: [XRAY.md](XRAY.md).

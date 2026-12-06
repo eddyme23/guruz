@@ -20,9 +20,26 @@ else
 fi
 
 die() { echo "v6 SSH accounts: $*" >&2; exit 1; }
+show_slowdns_key() {
+  local key
+  key=''
+  if [[ -s /etc/slowdns/server.pub ]]; then
+    key="$(tr -d '\r\n' </etc/slowdns/server.pub)"
+  fi
+  if [[ -n "$key" ]]; then
+    printf 'SlowDNS DNS public key:\n  %s\n' "$key"
+  else
+    printf 'SlowDNS DNS public key is not installed yet.\n'
+    return 1
+  fi
+}
 [[ "${EUID}" -eq 0 ]] || die "run as root"
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v python3 >/dev/null 2>&1 || die "python3 is required"
+if [[ "$action" == show-slowdns-key ]]; then
+  show_slowdns_key
+  exit
+fi
 install -d -m 700 "$state_dir"
 [[ -s "$store" ]] || printf '[]\n' > "$store"
 jq -e 'type == "array"' "$store" >/dev/null || die "invalid managed SSH account store"
@@ -154,7 +171,10 @@ case "$action" in
     domain="$(jq -r '.primaryDomain // empty' "$state_dir/routes.json")"
     slowdns_ns='Not configured'; [[ -r "$state_dir/service-options.env" ]] && source "$state_dir/service-options.env" && slowdns_ns="${V6_SLOWDNS_NS:-$slowdns_ns}"
     slowdns_ip="$(slowdns_public_ipv4)"
-    slowdns_pubkey="$(cat /etc/slowdns/server.pub 2>/dev/null || printf '%s' 'Not configured')"
+    slowdns_pubkey=''
+    if [[ -s /etc/slowdns/server.pub ]]; then
+      slowdns_pubkey="$(tr -d '\r\n' </etc/slowdns/server.pub)"
+    fi
     printf '\n%b══════════════════════════════════════════════════════════════%b\n' "$GREEN" "$NC"
     printf '                   %bACCOUNT CREATED SUCCESSFULLY%b\n' "$BOLD" "$NC"
     printf '%b══════════════════════════════════════════════════════════════%b\n' "$GREEN" "$NC"
@@ -170,7 +190,12 @@ case "$action" in
     printf '%b--------------------------------------------------------------%b\n' "$CYAN" "$NC"
     printf '  %bSlowDNS Server%b : %b%s:53%b\n' "$WHITE" "$NC" "$YELLOW" "$slowdns_ip" "$NC"
     printf '  %bSlowDNS NS%b     : %b%s%b\n' "$WHITE" "$NC" "$YELLOW" "$slowdns_ns" "$NC"
-    printf '  %bDNS PUB KEY%b    : %b%s%b\n' "$WHITE" "$NC" "$YELLOW" "$slowdns_pubkey" "$NC"
+    printf '  %bDNS PUB KEY%b    :\n' "$WHITE" "$NC"
+    if [[ -n "$slowdns_pubkey" ]]; then
+      printf '    %b%s%b\n' "$YELLOW" "$slowdns_pubkey" "$NC"
+    else
+      printf '    %bNot installed%b\n' "$YELLOW" "$NC"
+    fi
     printf '%b══════════════════════════════════════════════════════════════%b\n' "$GREEN" "$NC"
     unset password hash
     ;;

@@ -11,7 +11,7 @@ die() { echo "v6 activation: $*" >&2; exit 1; }
 [[ "${V6_CONFIRM_TEST_VPS:-}" == YES ]] || die "set V6_CONFIRM_TEST_VPS=YES; this is test-VPS activation only"
 [[ -s "$state_dir/STAGED.md" ]] || die "run stage-services.sh first"
 for command in nginx haproxy systemctl; do command -v "$command" >/dev/null 2>&1 || die "missing $command"; done
-trap 'if [[ "$activated" -eq 0 ]]; then V6_CONFIRM_STOP_BACKENDS=YES "$script_dir/stop-local-backends.sh" >/dev/null 2>&1 || true; fi' EXIT
+trap 'if [[ "$activated" -eq 0 ]]; then V6_CONFIRM_STOP_BACKENDS=YES bash "$script_dir/stop-local-backends.sh" >/dev/null 2>&1 || true; fi' EXIT
 
 if [[ "${V6_ALLOW_ACTIVE_V6:-}" == YES ]]; then
   echo 'Refreshing an explicitly confirmed active v6 deployment.'
@@ -20,7 +20,7 @@ if [[ "${V6_ALLOW_ACTIVE_V6:-}" == YES ]]; then
   # 127.0.0.1:143, so stop only those managed units before start-local-
   # backends performs its port-conflict check.  Public SSH on port 22 is not
   # touched.
-  V6_CONFIRM_STOP_BACKENDS=YES "$script_dir/stop-local-backends.sh"
+  V6_CONFIRM_STOP_BACKENDS=YES bash "$script_dir/stop-local-backends.sh"
 else
   bash "$script_dir/preflight-cutover.sh"
 fi
