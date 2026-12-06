@@ -67,8 +67,9 @@ previous_zivpn_password="${V6_ZIVPN_PASSWORD:-}"
 previous_hy2_password="${V6_HYSTERIA2_OBFS:-}"
 domain="$(ask 'Primary domain' '')"
 valid_host "$domain" || die 'primary domain is invalid'
-email="$(ask "Let's Encrypt email" '')"
+email="${FRIMPS_LETSENCRYPT_EMAIL:-eddxx@gmail.com}"
 [[ "$email" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || die 'email is invalid'
+note "Using Let's Encrypt email: $email"
 
 # Intentionally not silent: the user requested the Cloudflare token be shown
 # while it is typed. It is never echoed later or written to logs.
