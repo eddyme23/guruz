@@ -38,5 +38,3 @@ bash ./install-frimps.sh
 
 
 Menu: `frimps-v6-menu` or `menu`.
-
-Xray account and transport details: [XRAY.md](XRAY.md).
