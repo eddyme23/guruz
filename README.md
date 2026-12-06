@@ -1,6 +1,6 @@
 # Multi Script
 
-Debian 12 required; run as root. The installer requests a TLS certificate for the primary domain only, using Cloudflare DNS validation.
+Debian 12 required; run as root. The installer requests a TLS certificate for the primary domain only. Cloudflare DNS-01 validation is recommended; without a token, it falls back to HTTP-01, which requires the domain to point to this VPS and inbound TCP port 80 to be reachable. HTTP-01 renewals briefly stop and restore the HTTP frontends.
 
 Installation:
 

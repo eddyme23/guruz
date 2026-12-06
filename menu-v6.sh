@@ -66,7 +66,7 @@ show_ports() {
   port_row 'SSL:' '443' 'WireGuard:' '4000 UDP'
   port_row 'SSH WS TLS:' '443' 'Hysteria 2:' '443 UDP'
   port_row 'SSH Payload:' '80, 8080, 8880' 'BadVPN:' '7300'
-  port_row 'SSH WS:' '80,8080,8880,2082,2086' 'Hysteria 1:' '20000-50000'
+  port_row 'Hysteria 1:' '20000-50000' 'SSH WS:' '80,8080,8880,2082,2086'
   port_row 'ZiVPN:' '6000-19999' 'UDPCustom:' '50001-65535 UDP'
   port_row 'SocksIP:' '1195-3999 UDP'
   if [[ -s "$state_dir/xray-settings.json" ]]; then

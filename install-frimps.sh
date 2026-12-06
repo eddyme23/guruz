@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fresh-server Frimps installer for Debian 12. It installs the prerequisites,
-# obtains a Cloudflare DNS-01 certificate, configures every Frimps protocol,
-# then enables all Frimps-managed services for boot.
+# obtains a primary-domain TLS certificate through Cloudflare DNS-01 or
+# HTTP-01, configures every Frimps protocol, and enables managed services.
 set -euo pipefail
 
 repo_url='https://github.com/eddyme23/guruz.git'
@@ -56,7 +56,7 @@ source /etc/os-release
 [[ "${ID:-}" == debian && "${VERSION_ID:-}" == 12 ]] || die 'this installer currently supports Debian 12 only'
 
 note 'Frimps fresh-server setup'
-printf 'Cloudflare DNS validation is used to issue a certificate for the primary domain.\n\n'
+printf 'Cloudflare DNS-01 is recommended. Without a token, HTTP-01 needs the domain to point to this VPS and inbound TCP port 80 to be reachable. HTTP-01 renewals briefly stop and restore the HTTP frontends.\n\n'
 # A retry after an interrupted fresh installation must preserve generated UDP
 # credentials when the corresponding prompt is left blank.
 if [[ -r "$state_dir/service-options.env" ]]; then
@@ -71,10 +71,9 @@ email="${FRIMPS_LETSENCRYPT_EMAIL:-eddxx@gmail.com}"
 [[ "$email" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || die 'email is invalid'
 note "Using Let's Encrypt email: $email"
 
-# Intentionally not silent: the user requested the Cloudflare token be shown
-# while it is typed. It is never echoed later or written to logs.
-read -r -p 'Cloudflare API token (shown while typing): ' cf_token
-valid_token "$cf_token" || die 'Cloudflare API token is invalid'
+# Intentionally not silent: the token is shown while typed and is never logged.
+read -r -p 'Cloudflare API token (recommended; press Enter to use HTTP-01): ' cf_token
+if [[ -n "$cf_token" ]]; then valid_token "$cf_token" || die 'Cloudflare API token is invalid'; fi
 
 slowdns_ns="$(ask 'SlowDNS nameserver' "ns-$domain")"
 valid_host "$slowdns_ns" || die 'SlowDNS nameserver is invalid'
@@ -96,7 +95,10 @@ DEBIAN_FRONTEND=noninteractive apt_get install -y \
   iproute2 nftables net-tools procps dnsutils cron \
   nginx haproxy dropbear-bin openssh-server \
   nodejs npm golang-go wireguard-tools python3 \
-  certbot python3-certbot-dns-cloudflare
+  certbot
+if [[ -n "$cf_token" ]]; then
+  DEBIAN_FRONTEND=noninteractive apt_get install -y python3-certbot-dns-cloudflare
+fi
 
 download_release_asset() {
   local owner="$1" repo="$2" asset="$3" destination="$4" meta url digest actual
@@ -153,14 +155,54 @@ fi
 note "Obtaining the primary-domain TLS certificate from Let's Encrypt"
 systemctl stop nginx haproxy 2>/dev/null || true
 install -d -m 700 /etc/letsencrypt
-cf_credentials=/etc/letsencrypt/cloudflare.ini
-umask 077
-printf 'dns_cloudflare_api_token = %s\n' "$cf_token" > "$cf_credentials"
-unset cf_token
-certbot certonly --non-interactive --agree-tos --email "$email" \
-  --dns-cloudflare --dns-cloudflare-credentials "$cf_credentials" \
-  --dns-cloudflare-propagation-seconds 60 --cert-name "$domain" \
-  --renew-with-new-domains -d "$domain"
+certbot_args=(certonly --non-interactive --agree-tos --email "$email" \
+  --cert-name "$domain" --renew-with-new-domains -d "$domain")
+if [[ -n "$cf_token" ]]; then
+  cf_credentials=/etc/letsencrypt/cloudflare.ini
+  umask 077
+  printf 'dns_cloudflare_api_token = %s\n' "$cf_token" > "$cf_credentials"
+  unset cf_token
+  certbot "${certbot_args[@]}" --dns-cloudflare \
+    --dns-cloudflare-credentials "$cf_credentials" \
+    --dns-cloudflare-propagation-seconds 60
+else
+  certbot "${certbot_args[@]}" --standalone --preferred-challenges http \
+    --http-01-port 80
+  # Standalone renewals need port 80. Save and restore only the frontends that
+  # were running before a renewal attempt, without changing their boot state.
+  install -d -m 755 /etc/letsencrypt/renewal-hooks/pre /etc/letsencrypt/renewal-hooks/post
+  cat > /etc/letsencrypt/renewal-hooks/pre/10-frimps-http-01.sh <<'EOF'
+#!/usr/bin/env bash
+set -u
+state=/run/frimps-letsencrypt-http
+install -d -m 700 "$state"
+: > "$state/active-units"
+for unit in haproxy nginx; do
+  if systemctl is-active --quiet "$unit"; then printf '%s\n' "$unit" >> "$state/active-units"; fi
+done
+if ! systemctl stop haproxy nginx; then
+  for unit in nginx haproxy; do
+    if grep -Fxq "$unit" "$state/active-units"; then systemctl start "$unit" || true; fi
+  done
+  rm -f "$state/active-units"
+  exit 1
+fi
+EOF
+  cat > /etc/letsencrypt/renewal-hooks/post/10-frimps-http-01.sh <<'EOF'
+#!/usr/bin/env bash
+set -u
+state=/run/frimps-letsencrypt-http
+[[ -r "$state/active-units" ]] || exit 0
+failed=0
+for unit in nginx haproxy; do
+  if grep -Fxq "$unit" "$state/active-units"; then systemctl start "$unit" || failed=1; fi
+done
+rm -f "$state/active-units"
+exit "$failed"
+EOF
+  chmod 700 /etc/letsencrypt/renewal-hooks/pre/10-frimps-http-01.sh \
+    /etc/letsencrypt/renewal-hooks/post/10-frimps-http-01.sh
+fi
 cert_file="/etc/letsencrypt/live/$domain/fullchain.pem"
 key_file="/etc/letsencrypt/live/$domain/privkey.pem"
 [[ -s "$cert_file" && -s "$key_file" ]] || die 'certificate issuance did not produce expected files'
