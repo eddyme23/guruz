@@ -53,6 +53,33 @@ class MenuServicesTest(unittest.TestCase):
                 self.assertIn('CONTROL /fixture/service-control.py ' + action + ' ' + group,
                               result.stdout)
 
+    def test_slowdns_key_is_only_in_ssh_output(self):
+        source = (ROOT / 'menu-v6.sh').read_text(encoding='utf-8')
+        main_port_summary = source[source.index('show_ports() {'):source.index('\nwireguard_menu() {')]
+        ssh_start = source.index('ssh_menu() {')
+        ssh_menu = source[ssh_start:source.index('\n}\n', ssh_start) + 2]
+        ssh_accounts = (ROOT / 'ssh-accounts.sh').read_text(encoding='utf-8')
+        self.assertNotIn('/etc/slowdns/server.pub', main_port_summary)
+        self.assertNotIn('SlowDNS DNS public key', main_port_summary)
+        self.assertIn("item 5 'Show SlowDNS public key'", ssh_menu)
+        self.assertIn('show-slowdns-key', ssh_menu)
+        self.assertIn("printf '  %bDNS PUB KEY%b", ssh_accounts)
+
+    def test_hysteria1_renew_and_delete_use_the_eng_account_picker_flow(self):
+        code = ("set -u\nRED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=\n"
+                + self.menu_functions()
+                + "\nscript_dir=/fixture; state_dir=/state; clear() { :; }; pause() { :; }; "
+                + "pick_account_store() { printf 'PICK %s\\n' \"$*\"; account=alice; }; "
+                + "bash() { printf 'CALL %s\\n' \"$*\"; }; hysteria1_menu")
+        renew = self.run_shell(code, '2\n30\n\n0\n')
+        self.assertEqual(renew.returncode, 0, renew.stderr)
+        self.assertIn('PICK /state/hysteria1-users.json name Hysteria 1', renew.stdout)
+        self.assertIn('CALL /fixture/hysteria1-accounts.sh renew alice 30', renew.stdout)
+
+        delete = self.run_shell(code, '3\n\n0\n')
+        self.assertEqual(delete.returncode, 0, delete.stderr)
+        self.assertIn('CALL /fixture/hysteria1-accounts.sh delete alice', delete.stdout)
+
     def test_padded_choices_are_decimal_and_invalid_input_is_literal(self):
         for value, expected in (("0", "0"), ("00", "0"), ("01", "1"),
                                 ("08", "8"), ("09", "9"), ("10", "10"),

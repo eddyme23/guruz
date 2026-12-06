@@ -28,16 +28,22 @@ read_menu_option() {
   printf -v "$1" '%s' "$value"
 }
 back_item() { printf '  [%b00%b] Back\n' "$YELLOW" "$NC"; }
-port_row() { printf '  %b• %-18s%b %-18s  %b• %-14s%b %s\n' "$WHITE" "$1" "$NC" "$2" "$WHITE" "$3" "$NC" "$4"; }
+port_row() {
+  if [[ -n "${3:-}" ]]; then
+    printf '  %b• %-14s%b %b%-18s%b  %b• %-14s%b %b%s%b\n' "$WHITE" "$1" "$NC" "$GREEN" "$2" "$NC" "$WHITE" "$3" "$NC" "$GREEN" "$4" "$NC"
+  else
+    printf '  %b• %-14s%b %b%s%b\n' "$WHITE" "$1" "$NC" "$GREEN" "$2" "$NC"
+  fi
+}
 pause() { echo; read -r -p 'Press Enter to continue... ' _; }
 ask_account() { read -r -p 'Username: ' account; read -r -p 'Validity (days): ' validity; }
 primary_domain() { jq -r '.primaryDomain' "$state_dir/routes.json"; }
 load_service_options() { [[ -r "$state_dir/service-options.env" ]] && source "$state_dir/service-options.env"; }
 load_runtime() { [[ -r "$state_dir/runtime.env" ]] && source "$state_dir/runtime.env"; export V6_CERT_FILE="${V6_CERT_FILE:-${V6_STORED_CERT_FILE:-}}" V6_KEY_FILE="${V6_KEY_FILE:-${V6_STORED_KEY_FILE:-}}"; }
-pick_account_store() { local store="$1" field="${2:-name}" label="${3:-Account}" i; mapfile -t names < <(jq -r ".[] | .$field" "$store" 2>/dev/null); ((${#names[@]})) || { echo "No $label accounts found."; return 1; }; menu_title "SELECT $label ACCOUNT"; for i in "${!names[@]}"; do item "$((i+1))" "${names[$i]}"; done; back_item; read_menu_option i '  ► Select account: ' || return 1; [[ "$i" =~ ^[0-9]{1,9}$ ]] && ((i>0 && i<=${#names[@]})) || return 1; account="${names[$((i-1))]}"; }
+pick_account_store() { local store="$1" field="${2:-name}" label="${3:-Account}" i; mapfile -t names < <(jq -r ".[] | .$field" "$store" 2>/dev/null); ((${#names[@]})) || { echo "No $label accounts found."; pause; return 1; }; menu_title "SELECT $label ACCOUNT"; for i in "${!names[@]}"; do item "$((i+1))" "${names[$i]}"; done; back_item; read_menu_option i '  ► Select account: ' || return 1; [[ "$i" =~ ^[0-9]{1,9}$ ]] && ((i>0 && i<=${#names[@]})) || return 1; account="${names[$((i-1))]}"; }
 
 show_ports() {
-  local server_ip os_name arch cores now ram cpu buffer idle idle2 total total2 work slowdns_pubkey
+  local server_ip os_name arch cores now ram cpu buffer idle idle2 total total2 work
   server_ip="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i == "src") {print $(i+1); exit}}')"
   [[ -n "$server_ip" ]] || server_ip="$(ip -4 -o addr show scope global 2>/dev/null | awk 'NR==1 {split($4,a,"/"); print a[1]}')"
   server_ip="${server_ip:-Not detected}"
@@ -57,25 +63,17 @@ show_ports() {
   printf '  %b%-7s%b %-18s  %b%-6s%b %-12s  %b%-7s%b %bONLINE%b\n' "$WHITE" "IP:" "$NC" "$server_ip" "$WHITE" "Time:" "$NC" "$now" "$WHITE" "Status:" "$NC" "$GREEN" "$NC"
   printf '%b--------------------------- PROTOCOL PORTS --------------------------%b\n' "$RED" "$NC"
   port_row 'SSH:' '22, 143' 'SlowDNS UDP:' '53'
-  port_row 'SSL / SSH WS TLS:' '443' 'WireGuard:' '4000 UDP'
-  port_row 'SSH Payload:' '80, 8080, 8880' 'Hysteria 2:' '443 UDP'
-  port_row 'SSH WS:' '80,8080,8880,2082,2086' 'BadVPN:' '7300'
-  port_row 'Hysteria 1:' '20000-50000' 'ZiVPN:' '6000-19999'
-  port_row 'UDPCustom:' '50001-65535 UDP' 'SocksIP:' '1195-3999 UDP'
+  port_row 'SSL:' '443' 'WireGuard:' '4000 UDP'
+  port_row 'SSH WS TLS:' '443' 'Hysteria 2:' '443 UDP'
+  port_row 'SSH Payload:' '80, 8080, 8880' 'BadVPN:' '7300'
+  port_row 'SSH WS:' '80,8080,8880,2082,2086' 'Hysteria 1:' '20000-50000'
+  port_row 'ZiVPN:' '6000-19999' 'UDPCustom:' '50001-65535 UDP'
+  port_row 'SocksIP:' '1195-3999 UDP'
   if [[ -s "$state_dir/xray-settings.json" ]]; then
     local ss_port
     ss_port="$(jq -r '.shadowsocks.port // empty' "$state_dir/xray-settings.json")"
     port_row 'Xray NTLS:' '80 TCP' 'Xray TLS:' '443 TCP'
     port_row 'Xray REALITY:' '443 TCP' 'Shadowsocks:' "${ss_port:-8388} TCP"
-  fi
-  slowdns_pubkey=''
-  if [[ -s /etc/slowdns/server.pub ]]; then
-    slowdns_pubkey="$(tr -d '\r\n' </etc/slowdns/server.pub)"
-  fi
-  if [[ -n "$slowdns_pubkey" ]]; then
-    printf '  %bSlowDNS DNS public key:%b\n    %s\n' "$WHITE" "$NC" "$slowdns_pubkey"
-  else
-    printf '  %bSlowDNS DNS public key:%b %bNot installed%b\n' "$WHITE" "$NC" "$YELLOW" "$NC"
   fi
   printf '%b-------------------------- SYSTEM RESOURCES -------------------------%b\n' "$RED" "$NC"
   printf '  %bRAM Used:%b  %-15s  %bCPU Used:%b  %-13s  %bBuffer:%b  %s\n' "$WHITE" "$NC" "$ram" "$WHITE" "$NC" "$cpu" "$WHITE" "$NC" "$buffer"
@@ -112,8 +110,8 @@ hysteria1_menu() {
     read_menu_option x '  ► Option: ' || return
     case "$x" in
       1) ask_account; load_service_options; read -r -p 'Account password (Enter for generated password): ' password; V6_DOMAIN="$(primary_domain)" bash "$script_dir/hysteria1-accounts.sh" create "$account" "$validity" "${password:-$(openssl rand -hex 12)}"; unset password; pause ;;
-      2) ask_account; bash "$script_dir/hysteria1-accounts.sh" renew "$account" "$validity"; pause ;;
-      3) read -r -p 'Username: ' account; bash "$script_dir/hysteria1-accounts.sh" delete "$account"; pause ;;
+      2) if pick_account_store "$state_dir/hysteria1-users.json" name 'Hysteria 1'; then read -r -p 'Validity (days): ' validity; bash "$script_dir/hysteria1-accounts.sh" renew "$account" "$validity"; pause; fi ;;
+      3) if pick_account_store "$state_dir/hysteria1-users.json" name 'Hysteria 1'; then bash "$script_dir/hysteria1-accounts.sh" delete "$account"; pause; fi ;;
       4) bash "$script_dir/hysteria1-accounts.sh" list; pause ;;
       5) read -r -p 'Upload Mbps: ' up; read -r -p 'Download Mbps: ' down; bash "$script_dir/hysteria1-accounts.sh" speed "$up" "$down"; pause ;;
       0) return ;;
