@@ -22,9 +22,9 @@ if [[ "${V6_ALLOW_ACTIVE_V6:-}" == YES ]]; then
   # touched.
   V6_CONFIRM_STOP_BACKENDS=YES "$script_dir/stop-local-backends.sh"
 else
-  "$script_dir/preflight-cutover.sh"
+  bash "$script_dir/preflight-cutover.sh"
 fi
-"$script_dir/start-local-backends.sh"
+bash "$script_dir/start-local-backends.sh"
 
 install -d -m 700 "$backup_dir"
 [[ -f /etc/haproxy/haproxy.cfg ]] && cp -a /etc/haproxy/haproxy.cfg "$backup_dir/haproxy.cfg"

@@ -12,12 +12,12 @@ for command in jq haproxy nginx go openssl dropbear; do
   command -v "$command" >/dev/null 2>&1 || die "missing dependency: $command"
 done
 
-"$script_dir/install-v6.sh"
-"$script_dir/render-backends.sh"
-"$script_dir/render-routing.sh"
-"$script_dir/validate-v6.sh"
-"$script_dir/stage-services.sh"
-"$script_dir/protocol-health-v6.sh" --staged
+bash "$script_dir/install-v6.sh"
+bash "$script_dir/render-backends.sh"
+bash "$script_dir/render-routing.sh"
+bash "$script_dir/validate-v6.sh"
+bash "$script_dir/stage-services.sh"
+bash "$script_dir/protocol-health-v6.sh" --staged
 
 cat <<'EOF'
 

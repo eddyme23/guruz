@@ -13,9 +13,9 @@ for file in haproxy-443.cfg nginx-main-tls.conf nginx-plain.conf nginx-ssh-only.
 done
 for bin in haproxy nginx go dropbear dropbearkey; do command -v "$bin" >/dev/null 2>&1 || die "install $bin on the test VPS first"; done
 
-"$script_dir/build-tlsmux.sh"
-"$script_dir/build-payloadgate.sh"
-"$script_dir/build-sshws.sh"
+bash "$script_dir/build-tlsmux.sh"
+bash "$script_dir/build-payloadgate.sh"
+bash "$script_dir/build-sshws.sh"
 haproxy -c -f "$state_dir/haproxy-443.cfg"
 bash "$script_dir/validate-v6.sh"
 
