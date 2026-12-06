@@ -7,6 +7,8 @@ units='ssh cron certbot.timer frimps-health.timer frimps-v6-dropbear frimps-v6-s
 failed_units=()
 for unit in $units; do
   if [[ $unit == frimps-v6-ssh-backend && ! -s ${V6_STATE_DIR:-/etc/frimps-v6}/ssh-capacity.env ]]; then continue; fi
+  stopped_unit="${unit%.service}.service"
+  if [[ -f "${V6_STATE_DIR:-/etc/frimps-v6}/stopped-services/$stopped_unit" ]]; then continue; fi
   if systemctl cat "$unit" >/dev/null 2>&1; then
     if ! systemctl enable --now "$unit"; then
       failed_units+=("$unit")

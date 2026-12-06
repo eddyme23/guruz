@@ -38,6 +38,21 @@ class MenuServicesTest(unittest.TestCase):
                     self.assertNotIn("Invalid option", result.stdout)
                     self.assertIn("RETURNED", result.stdout)
 
+    def test_service_controls_dispatch_only_guruz_protocols(self):
+        groups = ['hysteria1', 'hysteria2', 'wireguard', 'slowdns',
+                  'zivpn', 'udpcustom', 'socksip', 'xray']
+        for action in ('start', 'stop', 'status'):
+            for number, group in enumerate(groups, 1):
+                code = ("set -u\nRED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=\n"
+                        + self.menu_functions()
+                        + "\nscript_dir=/fixture; state_dir=/state; clear() { :; }; pause() { :; }; "
+                        + "python3() { if [[ $* == *menu-status ]]; then printf '1\\tHysteria 1\\tActive\\n'; "
+                        + "else printf 'CONTROL %s\\n' \"$*\"; fi; }; service_state_menu " + action)
+                result = self.run_shell(code, str(number) + "\n00\n")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('CONTROL /fixture/service-control.py ' + action + ' ' + group,
+                              result.stdout)
+
     def test_padded_choices_are_decimal_and_invalid_input_is_literal(self):
         for value, expected in (("0", "0"), ("00", "0"), ("01", "1"),
                                 ("08", "8"), ("09", "9"), ("10", "10"),

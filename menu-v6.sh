@@ -177,7 +177,7 @@ utilities_menu() {
 maintenance_menu() {
   while true; do
     clear; menu_title 'SERVICE CONTROLS'
-    item 1 'Restart SSH services'; item 2 'Restart Xray'; item 3 'Restart UDP services'; item 4 'Restart WireGuard'; item 5 'Restart all Frimps services'; item 6 'Create managed-state backup'; item 7 'Remove expired managed accounts'; item 8 'View protocol logs'; back_item
+    item 1 'Restart SSH services'; item 2 'Restart Xray'; item 3 'Restart UDP services'; item 4 'Restart WireGuard'; item 5 'Restart all Frimps services'; item 6 'Create managed-state backup'; item 7 'Remove expired managed accounts'; item 8 'View protocol logs'; item 9 'Start a protocol'; item 10 'Stop a protocol'; item 11 'Show protocol status'; back_item
     read_menu_option x '  ► Option: ' || return
     case "$x" in
       1) bash "$script_dir/maintenance-v6.sh" restart ssh; pause;;
@@ -188,9 +188,48 @@ maintenance_menu() {
       6) bash "$script_dir/maintenance-v6.sh" backup; pause;;
       7) read -r -p 'Remove expired managed accounts? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/maintenance-v6.sh" cleanup; pause;;
       8) protocol_logs_menu;;
+      9) service_state_menu start;;
+      10) service_state_menu stop;;
+      11) service_state_menu status;;
       0) return;;
       *) printf '%bInvalid option.%b\n' "$RED" "$NC"; sleep 1;;
     esac
+  done
+}
+
+service_state_menu() {
+  local action="$1" rows number label status selected group
+  while true; do
+    clear
+    menu_title "PROTOCOL ${action^^}"
+    rows="$(V6_STATE_DIR="$state_dir" python3 "$script_dir/service-control.py" menu-status 2>/dev/null)" || rows=''
+    if [[ -z "$rows" ]]; then
+      echo 'Could not read protocol status. Check Python 3 and service-control.py.'
+      pause
+      return
+    fi
+    while IFS=$'\t' read -r number label status; do
+      [[ -n "$number" ]] && item "$number" "$label [$status]"
+    done <<<"$rows"
+    back_item
+    read_menu_option selected '  ► Select protocol: ' || return
+    case "$selected" in
+      1) group=hysteria1;;
+      2) group=hysteria2;;
+      3) group=wireguard;;
+      4) group=slowdns;;
+      5) group=zivpn;;
+      6) group=udpcustom;;
+      7) group=socksip;;
+      8) group=xray;;
+      0) return;;
+      *) printf '%bInvalid option.%b\n' "$RED" "$NC"; sleep 1; continue;;
+    esac
+    if [[ $action == stop ]]; then
+      echo 'Stopping disconnects this protocol. Accounts and settings are retained.'
+    fi
+    V6_STATE_DIR="$state_dir" python3 "$script_dir/service-control.py" "$action" "$group"
+    pause
   done
 }
 
@@ -235,7 +274,7 @@ while true; do
   item 5 'ZiVPN Account Management (UDP)'
   item 6 'Xray Account Management (VLESS / VMess / Trojan / Shadowsocks)'
   item 7 'Monitor Active Connections'
-  item 8 'Service Controls (restart protocols)'
+  item 8 'Service Controls (start / stop / restart)'
   item 9 'Create Frimps Backup'
   item 10 'System Utilities (BBR / Netflix)'
   item 11 'Advanced Settings (domain / obfuscation)'

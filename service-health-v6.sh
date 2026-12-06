@@ -3,6 +3,7 @@
 set -euo pipefail
 [[ $EUID -eq 0 ]] || exit 1
 state=/var/lib/frimps-health
+v6_state="${V6_STATE_DIR:-/etc/frimps-v6}"
 install -d -m 700 "$state"
 exec 9>"$state/run.lock"
 flock -n 9 || exit 0
@@ -23,6 +24,8 @@ listener_one() {
 listener() { listener_one "$@"; }
 check() {
   local unit="$1" transport="$2" port="$3" failures=0 last=0 healthy=0
+  # Operator-stopped protocols must not be restarted by automatic recovery.
+  [[ ! -f "$v6_state/stopped-services/$unit" ]] || return 0
   # Deliberately disabled/absent services must remain disabled.
   systemctl is-enabled --quiet "$unit" || return 0
   if systemctl is-active --quiet "$unit"; then
