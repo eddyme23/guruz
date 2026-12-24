@@ -7,6 +7,10 @@ set -euo pipefail
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 runtime_dir=/usr/local/lib/frimps-v6
 helper_dir=/usr/local/libexec
+install -d -m 755 "$runtime_dir/socksip-prebuilt"
+if [[ ! "$script_dir/socksip-prebuilt/udpServer-linux-amd64" -ef "$runtime_dir/socksip-prebuilt/udpServer-linux-amd64" ]]; then
+  install -m 644 "$script_dir/socksip-prebuilt/udpServer-linux-amd64" "$runtime_dir/socksip-prebuilt/udpServer-linux-amd64"
+fi
 install -d -m 755 "$runtime_dir"
 for source_file in "$script_dir"/*.sh "$script_dir"/*.py; do
   destination="$runtime_dir/${source_file##*/}"

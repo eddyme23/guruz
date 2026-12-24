@@ -13,7 +13,10 @@ fi
 install -d -m 700 /etc/frimps-socksip
 download="$(mktemp /etc/frimps-socksip/.udpServer.XXXXXX)"
 trap 'rm -f "$download"' EXIT
-curl -fL --retry 3 -o "$download" 'https://bitbucket.org/iopmx/udprequestserver/downloads/udpServer'
+echo 'Installing bundled checksum-verified SocksIP server (Linux amd64).'
+bundled="$script_dir/socksip-prebuilt/udpServer-linux-amd64"
+[[ -s "$bundled" ]] || { echo 'Bundled SocksIP server is missing. Run from the complete updated Guruz checkout.' >&2; exit 1; }
+cp -- "$bundled" "$download"
 printf 'b5d5df81ebfcc331ac523fdaebd18d56b1bb52e40a4ff9f3dbe878cc3c451563  %s\n' "$download" | sha256sum -c -
 install -m 700 "$download" /etc/frimps-socksip/udpServer
 install -m 700 "$script_dir/socksip-network.sh" /usr/local/libexec/frimps-socksip-network
