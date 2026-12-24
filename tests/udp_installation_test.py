@@ -10,6 +10,17 @@ BASH = r'C:/Program Files/Git/bin/bash.exe' if os.name == 'nt' else shutil.which
 
 
 class UdpInstallationTest(unittest.TestCase):
+    def test_fresh_install_applies_reboot_guard(self):
+        fresh = (ROOT / 'install-frimps.sh').read_text(encoding='utf-8')
+        udp = (ROOT / 'udp-custom-install.sh').read_text(encoding='utf-8')
+        refresh = (ROOT / 'refresh-menu-v6.sh').read_text(encoding='utf-8')
+        guard = (ROOT / 'install-udp-boot-guard.sh').read_text(encoding='utf-8')
+        self.assertIn('bash "$script_dir/udp-custom-install.sh"', fresh)
+        self.assertIn('bash "$script_dir/install-udp-boot-guard.sh"', udp)
+        self.assertIn('bash "$runtime_dir/install-udp-boot-guard.sh"', refresh)
+        self.assertIn('CapabilityBoundingSet=~CAP_NET_ADMIN', guard)
+        self.assertIn('After=netfilter-persistent.service nftables.service iptables.service ip6tables.service', guard)
+
     def test_fresh_install_uses_verified_bundled_socksip(self):
         binary = ROOT / 'socksip-prebuilt/udpServer-linux-amd64'
         self.assertEqual(hashlib.sha256(binary.read_bytes()).hexdigest(),
