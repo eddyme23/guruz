@@ -65,8 +65,8 @@ func TestWebSocketKeyMustBeAHeader(t *testing.T) {
 func TestXrayTargetMatchesTransportAndXHTTPSubpaths(t *testing.T) {
 	previous := xrayRoutes
 	xrayRoutes = map[string]string{
-		"/vless-ws":     "127.0.0.1:13101",
-		"/vless-xhttp":  "127.0.0.1:13103",
+		"/vless-ws":    "127.0.0.1:13101",
+		"/vless-xhttp": "127.0.0.1:13103",
 	}
 	defer func() { xrayRoutes = previous }()
 
@@ -147,5 +147,61 @@ func TestCopyTunnelClosesBothDirectionsOnInboundEOF(t *testing.T) {
 	case <-done:
 	case <-time.After(time.Second):
 		t.Fatal("relay stuck waiting on backend after inbound ended")
+	}
+}
+
+func TestXrayRequiresDecryptedTLSIngress(t *testing.T) {
+	backend, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer backend.Close()
+	ingress, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ingress.Close()
+	previous := xrayRoutes
+	xrayRoutes = map[string]string{"/vless-ws": backend.Addr().String()}
+	defer func() { xrayRoutes = previous }()
+	go func() {
+		for i := 0; i < 2; i++ {
+			c, err := ingress.Accept()
+			if err != nil {
+				return
+			}
+			go handle(c, "unused", "unused")
+		}
+	}()
+	request := "GET /vless-ws HTTP/1.1\r\nHost: example.test\r\n\r\n"
+	plain, err := net.DialTimeout("tcp", ingress.Addr().String(), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer plain.Close()
+	_ = plain.SetDeadline(time.Now().Add(3 * time.Second))
+	_, _ = io.WriteString(plain, request)
+	response, err := io.ReadAll(plain)
+	if err != nil || !bytes.HasPrefix(response, []byte("HTTP/1.1 403")) {
+		t.Fatalf("plain response=%q err=%v", response, err)
+	}
+	dialer := net.Dialer{Timeout: time.Second, LocalAddr: &net.TCPAddr{IP: net.IPv4(127, 0, 0, 2)}}
+	secure, err := dialer.Dial("tcp", ingress.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer secure.Close()
+	_ = secure.SetDeadline(time.Now().Add(3 * time.Second))
+	_, _ = io.WriteString(secure, request)
+	_ = backend.(*net.TCPListener).SetDeadline(time.Now().Add(3 * time.Second))
+	upstream, err := backend.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer upstream.Close()
+	_ = upstream.SetDeadline(time.Now().Add(3 * time.Second))
+	buf := make([]byte, len(request))
+	if _, err = io.ReadFull(upstream, buf); err != nil || string(buf) != request {
+		t.Fatalf("forwarded request=%q err=%v", buf, err)
 	}
 }

@@ -13,6 +13,7 @@ class HealthMonitorTest(unittest.TestCase):
         harness = r"""
 set -eu
 state=$(mktemp -d)
+v6_state="$state"
 trap 'rm -rf "$state"' EXIT
 now=10000
 active=0; enabled=1; restarts=0; broken=0

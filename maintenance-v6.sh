@@ -17,17 +17,47 @@ monitor() {
 }
 restart() {
   case "${1:-}" in
-    ssh) units='nginx haproxy frimps-v6-dropbear frimps-v6-ssh-backend frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux' ;;
+    ssh)
+      units='frimps-v6-dropbear frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux nginx haproxy'
+      # The dedicated OpenSSH backend is optional on older installations.
+      # Include it when installed, or report it missing if the gateways select it.
+      if systemctl cat frimps-v6-ssh-backend.service >/dev/null 2>&1; then
+        units="frimps-v6-ssh-backend $units"
+      elif [[ -s "$state_dir/ssh-capacity.env" ]] || grep -Rqs '127.0.0.1:2222' /etc/systemd/system/frimps-v6-{sshws,payloadgate,tlsmux}.service.d 2>/dev/null; then
+        die 'SSH gateways select the dedicated backend, but its unit is missing. Inspect ssh-capacity.env and the gateway drop-ins before repairing.'
+      fi
+      ;;
     xray) units='frimps-xray' ;;
     udp) units='frimps-v6-udp-routing frimps-slowdns hysteria1-server hysteria2-server zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip' ;;
     wireguard) units='frimps-v6-wireguard-nat wg-quick@wg0' ;;
     all) units='frimps-v6-dropbear frimps-v6-ssh-backend frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-v6-udp-routing frimps-v6-wireguard-nat frimps-slowdns hysteria1-server hysteria2-server zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip frimps-xray wg-quick@wg0 nginx haproxy' ;;
     *) die 'usage: maintenance-v6.sh restart {ssh|xray|udp|wireguard|all}' ;;
   esac
+  local failed=0 unit_name
   for unit in $units; do
-    systemctl cat "$unit" >/dev/null 2>&1 || { printf '%-45s not installed\n' "$unit"; continue; }
-    systemctl try-restart "$unit" || printf '%-45s restart failed\n' "$unit"
+    unit_name="$unit"; [[ $unit_name == *.service ]] || unit_name+=.service
+    if ! systemctl cat "$unit" >/dev/null 2>&1; then
+      printf '%-45s not installed\n' "$unit"
+      [[ ${1:-} == xray || ${1:-} == ssh ]] && failed=1
+      continue
+    fi
+    if [[ -f "$state_dir/stopped-services/$unit_name" ]]; then
+      printf '%-45s stopped by operator; skipped\n' "$unit"
+      continue
+    fi
+    # try-restart succeeds without starting an inactive unit. An explicit
+    # restart should recover an installed service unless it was operator-stopped.
+    if systemctl restart "$unit" && systemctl is-active --quiet "$unit"; then
+      printf '%-45s active\n' "$unit"
+    else
+      printf '%-45s restart failed (see journalctl -u %s)\n' "$unit" "$unit" >&2
+      failed=1
+    fi
   done
+  if [[ ${1:-} == xray && $failed -ne 0 ]]; then
+    echo "For a missing Xray service, run: bash $script_dir/xray-install.sh" >&2
+  fi
+  return "$failed"
 }
 backup() {
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"; out="/root/frimps-backup-$stamp.tgz"

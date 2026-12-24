@@ -1,6 +1,6 @@
 # Xray and V2Ray transports in Guruz
 
-Guruz installs a pinned Xray-core binary as `frimps-xray.service`. VLESS,
+Guruz installs pinned Xray-core v26.12.22 as `frimps-xray.service`. VLESS,
 VMess, Trojan and Shadowsocks accounts are managed by the Guruz menu and stored
 under `/etc/frimps-v6`. Xray starts with no default account.
 
@@ -8,17 +8,19 @@ under `/etc/frimps-v6`. Xray starts with no default account.
 
 | Protocol | Transport | Direct NTLS | TLS / secure | Path or service |
 |---|---|---:|---:|---|
-| VLESS | WebSocket | 80 | 443 | `/vless-ws` |
-| VLESS | HTTPUpgrade | 80 | 443 | `/vless-upgrade` |
-| VLESS | XHTTP | 80 | 443 | `/vless-xhttp` |
-| VMess | WebSocket | 80 | 443 | `/vmess-ws` |
-| VMess | HTTPUpgrade | 80 | 443 | `/vmess-upgrade` |
+| VLESS | WebSocket | — | 443 | `/vless-ws` |
+| VLESS | HTTPUpgrade | — | 443 | `/vless-upgrade` |
+| VLESS | XHTTP | — | 443 | `/vless-xhttp` |
+| VMess | WebSocket | — | 443 | `/vmess-ws` |
+| VMess | HTTPUpgrade | — | 443 | `/vmess-upgrade` |
 | Trojan | WebSocket | — | 443 | `/trojan-ws` |
 | VLESS | TCP + REALITY + Vision | — | 443 | SNI routed |
 | VLESS / VMess / Trojan | gRPC over HTTP/2 | — | 443 | `vless-grpc`, `vmess-grpc`, `trojan-grpc` |
 | Shadowsocks 2022 | native TCP | configured port (8388 by default) | — | direct hostname |
 
-NTLS has no outer TLS. Use TLS or REALITY when possible. TLS and HTTP/2 share
+HTTP transport links now require TLS. Previously exported NTLS HTTP links stop
+working after the Xray upgrade. Re-export them from the menu. Native Shadowsocks
+and REALITY retain their existing credentials. TLS and HTTP/2 share
 Guruz's existing port 443 gateway. Xray binds its internal listeners to loopback;
 Shadowsocks listens on its selected public TCP port when it has an active account.
 
@@ -70,7 +72,9 @@ short ID and Vision flow unchanged.
 
 ## Accounts
 
-Open main menu **6 — Xray Account Management**. Choose VLESS, VMess, Trojan or
+Open main menu **6 — Xray Account Management**. Use **08 — Install or repair Xray**
+when the service is missing. Installing restarts the TLS and payload gateways and
+interrupts existing gateway sessions. Choose VLESS, VMess, Trojan or
 Shadowsocks to create, renew, delete, list or export accounts. The menu also has
 **Combined Xray accounts**, which creates one named account across all four
 protocols with separate credentials and a shared expiry. It will not overwrite
@@ -100,6 +104,9 @@ firewall and use a direct hostname. The listener is omitted when no active
 Shadowsocks account remains.
 
 ## Verification
+
+The Xray configuration blocks private, loopback, link-local and other reserved
+destinations and enables per-user counters on a loopback-only API.
 
 `xray-audit.sh` checks the Xray config, loopback listeners, HAProxy/nginx syntax,
 service boot enablement and expiry timer. `protocol-health-v6.sh --live` also

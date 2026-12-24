@@ -18,6 +18,10 @@ install -d -m 755 "$runtime_dir/dnstt-source"
 install -m 644 "$script_dir/dnstt-source/pin.json" "$runtime_dir/dnstt-source/pin.json"
 install -m 644 "$script_dir/dnstt-source/upstream-20260501.tar.gz" "$runtime_dir/dnstt-source/upstream-20260501.tar.gz"
 # The Xray installer builds the gateway with the current Xray route support.
+install -d -m 755 "$runtime_dir/tlsmux"
+if [[ ! "$script_dir/tlsmux/main.go" -ef "$runtime_dir/tlsmux/main.go" ]]; then
+  install -m 644 "$script_dir/tlsmux/main.go" "$runtime_dir/tlsmux/main.go"
+fi
 install -d -m 755 "$runtime_dir/payloadgate"
 if [[ ! "$script_dir/payloadgate/main.go" -ef "$runtime_dir/payloadgate/main.go" ]]; then
   install -m 644 "$script_dir/payloadgate/main.go" "$runtime_dir/payloadgate/main.go"

@@ -44,8 +44,10 @@ def summary(group, state):
     states = [run('systemctl', 'is-active', unit, check=False).stdout.strip()
               for unit in units]
     active = sum(value == 'active' for value in states)
-    if active == len(units):
+    if active == len(GROUPS[group][1]):
         return 'Active'
+    if len(units) < len(GROUPS[group][1]):
+        return 'Partly installed'
     if active:
         return 'Partly active'
     if 'failed' in states:
@@ -79,6 +81,9 @@ def control(action, group, state):
     units = installed_units(group)
     if not units:
         raise ValueError('This protocol is not installed')
+    if action == 'start' and len(units) != len(GROUPS[group][1]):
+        missing = [unit for unit in GROUPS[group][1] if unit not in units]
+        raise ValueError('Protocol is partly installed; missing units: {}'.format(', '.join(missing)))
 
     stopped = state / 'stopped-services'
     if action == 'status':

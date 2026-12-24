@@ -35,7 +35,7 @@ class CombinedAccountsTest(unittest.TestCase):
                                                    ['systemctl', 'is-active', '--quiet', 'frimps-xray.service']])
         output = x.combined_links(SETTINGS, users, 'all123')
         uris = [line for line in output.splitlines() if line.startswith(('vless://', 'vmess://', 'trojan://', 'ss://'))]
-        self.assertEqual(len(uris), 16)
+        self.assertEqual(len(uris), 11)
         self.assertEqual(list(x.combined_list(users))[0][0], 'all123')
         self.assertEqual(list(x.combined_list(users))[0][2], 'active')
         for p in x.PROTOCOLS:

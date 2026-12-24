@@ -15,19 +15,36 @@ pick() {
   account="${names[$((choice-1))]}"
 }
 while true; do
-  printf '\nXRAY ACCOUNT MANAGEMENT\n  [01] VLESS (recommended)\n  [02] VMess\n  [03] Trojan\n  [04] Shadowsocks 2022\n  [05] Status\n  [06] Restart Xray\n  [07] Combined Xray accounts (all protocols)\n  [00] Back\n'
+  printf '\nXRAY ACCOUNT MANAGEMENT\n  [01] VLESS (recommended)\n  [02] VMess\n  [03] Trojan\n  [04] Shadowsocks 2022\n  [05] Status\n  [06] Restart Xray\n  [07] Combined Xray accounts (all protocols)\n  [08] Install or repair Xray\n  [00] Back\n'
   read -r -p 'Option: ' option || exit 0
   case "$option" in
     0|00) exit 0;;
     1|01) protocol=vless;; 2|02) protocol=vmess;; 3|03) protocol=trojan;;
     4|04) protocol=shadowsocks;;
     7|07) protocol=combined;;
-    5|05) systemctl status frimps-xray --no-pager; read -r -p 'Press Enter...' _; continue;;
-    6|06) systemctl restart frimps-xray; read -r -p 'Press Enter...' _; continue;;
+    5|05)
+      if systemctl cat frimps-xray.service >/dev/null 2>&1; then
+        systemctl status frimps-xray.service --no-pager || true
+      else
+        echo 'Xray service is not installed. Select 08 to install it.'
+      fi
+      read -r -p 'Press Enter...' _; continue;;
+    6|06)
+      bash "$script_dir/maintenance-v6.sh" restart xray || true
+      read -r -p 'Press Enter...' _; continue;;
+    8|08)
+      echo 'Installing or repairing Xray updates gateway routing and disconnects active gateway sessions.'
+      read -r -p 'Continue? [y/N] ' confirm || exit 0
+      if [[ $confirm =~ ^[Yy]$ ]]; then
+        bash "$script_dir/xray-install.sh" || echo 'Xray installation failed. Review the output and backup path above.'
+      fi
+      read -r -p 'Press Enter...' _; continue;;
     *) echo 'Invalid option.'; continue;;
   esac
-  if [[ ! -s "$state_dir/xray-settings.json" ]]; then
-    echo "Install Xray with: bash $script_dir/xray-install.sh"; continue
+  if [[ ! -s "$state_dir/xray-settings.json" ]] || ! systemctl cat frimps-xray.service >/dev/null 2>&1; then
+    echo 'Xray is not fully installed. Select 08 to install or repair it.'
+    read -r -p 'Press Enter...' _ || exit 0
+    continue
   fi
   while true; do
     printf '\n%s ACCOUNTS\n  [01] Create\n  [02] Renew\n  [03] Delete\n  [04] List\n  [05] Show connection links\n  [00] Back\n' "$protocol"

@@ -64,6 +64,7 @@ install() {
  local directory=0
  if [[ $1 == -d ]]; then directory=1; shift; fi
  if [[ $1 == -m ]]; then shift 2; fi
+ if [[ ${1:-} == -- ]]; then shift; fi
  if ((directory)); then mkdir -p -- "$@"; else command cp -- "$@"; fi
 }
 cp() {
@@ -73,7 +74,7 @@ cp() {
  for arg in "$@"; do
   if [[ $arg == --parents ]]; then echo 'cp: etc/frimps-v6: No such file or directory' >&2; return 1; fi
  done
- for arg in "$@"; do [[ $arg == -a ]] || arguments+=("$arg"); done
+ for arg in "$@"; do [[ $arg == -a || $arg == -- ]] || arguments+=("$arg"); done
  command cp "${arguments[@]}"
 }
 uname() { echo x86_64; }

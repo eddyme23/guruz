@@ -174,14 +174,15 @@ class XrayStreams(unittest.TestCase):
                         if protocol == 'shadowsocks':
                             destination['port'] = next(i['port'] for i in server['inbounds'] if i['tag'] == 'shadowsocks-2022')
                             index = 1 if network.endswith('-other') else 0
-                            settings_out = {'servers': [dict(destination, method=x.SS_METHOD,
-                                            password=settings['shadowsocks']['serverKey'] + ':' + users['shadowsocks'][index]['password'])]}
+                            settings_out = dict(destination, method=x.SS_METHOD,
+                                                password=settings['shadowsocks']['serverKey'] + ':' + users['shadowsocks'][index]['password'])
                             stream = {'network': 'tcp', 'security': 'none'}
                         elif protocol == 'trojan':
-                            settings_out = {'servers': [dict(destination, **user)]}
+                            settings_out = dict(destination, **user)
+                        elif protocol == 'vless':
+                            settings_out = dict(destination, **user, encryption='none')
                         else:
-                            settings_out = {'vnext': [dict(destination, users=[dict(user, encryption='none') if protocol == 'vless'
-                                                                                   else dict(user, security='auto', alterId=0)])]}
+                            settings_out = dict(destination, **user, security='auto', alterId=0)
                         client = dict(log={'loglevel': 'debug'}, inbounds=[dict(listen='127.0.0.1', port=socks,
                                       protocol='socks', settings={'auth': 'noauth', 'udp': False})],
                                       outbounds=[dict(protocol=protocol, settings=settings_out, streamSettings=stream)])

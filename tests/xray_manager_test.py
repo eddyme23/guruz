@@ -70,7 +70,7 @@ class XrayManagerTest(unittest.TestCase):
         self.assertEqual(len({i['port'] for i in config['inbounds']}), 11)
 
     def test_links_match_paths_tls_and_credentials(self):
-        for protocol, count in [('vless', 8), ('vmess', 5), ('trojan', 2)]:
+        for protocol, count in [('vless', 5), ('vmess', 3), ('trojan', 2)]:
             links = list(x.links(SETTINGS, protocol, USERS[protocol][0]))
             self.assertEqual(len(links), count)
             for link in links:
@@ -94,9 +94,10 @@ class XrayManagerTest(unittest.TestCase):
     def test_ntls_alias_does_not_change_certificate_hostname(self):
         settings = dict(SETTINGS, tlsDomain='tls.example.test')
         links = list(x.links(settings, 'vless', USERS['vless'][0]))
-        self.assertEqual(urlparse(links[0]).hostname, 'direct.example.test')
-        self.assertEqual(urlparse(links[1]).hostname, 'tls.example.test')
-        self.assertEqual(parse_qs(urlparse(links[1]).query)['sni'], ['tls.example.test'])
+        for link in links[:-1]:
+            self.assertEqual(urlparse(link).hostname, 'tls.example.test')
+            self.assertEqual(parse_qs(urlparse(link).query)['sni'], ['tls.example.test'])
+            self.assertEqual(urlparse(link).port, 443)
 
     def test_display_separates_links_without_changing_uri_lines(self):
         for protocol in x.PROTOCOLS:
@@ -185,6 +186,18 @@ class XrayManagerTest(unittest.TestCase):
                 self.assertEqual(query['sni'], ['tls.example.test'])
                 self.assertEqual(uri.hostname, 'tls.example.test')
 
+    def test_egress_policy_and_loopback_stats(self):
+        config = x.configuration(SETTINGS, USERS)
+        self.assertEqual(config['api']['listen'], '127.0.0.1:13111')
+        self.assertTrue(config['policy']['levels']['0']['statsUserDownlink'])
+        blocked = config['outbounds'][0]['settings']['finalRules'][0]['ip']
+        self.assertIn('127.0.0.0/8', blocked)
+        self.assertIn('169.254.0.0/16', blocked)
+        self.assertIn('fc00::/7', blocked)
+        settings = copy.deepcopy(SETTINGS)
+        settings['shadowsocks']['port'] = 13111
+        self.assertEqual(x.configuration(settings, USERS)['api']['listen'], '127.0.0.1:13112')
+
     def test_shadowsocks_link_and_empty_account_set_cannot_fall_back_to_server_key(self):
         link, = x.links(SETTINGS, 'shadowsocks', USERS['shadowsocks'][0])
         uri = urlparse(link)
@@ -244,7 +257,8 @@ class XrayManagerTest(unittest.TestCase):
             self.assertEqual(first['publicRoutes'][0], existing)
             self.assertFalse(any(row.get('owner') == 'eng-xray' for row in first['publicRoutes']))
             self.assertTrue(all(row.get('owner') == 'guruz-xray' for row in first['publicRoutes'][1:]))
-            self.assertEqual(len(first['publicRoutes']), 15)
+            self.assertEqual(len(first['publicRoutes']), 1 + len(x.TRANSPORTS))
+            self.assertTrue(all(r['publicPort'] == 443 for r in first['publicRoutes'][1:]))
             self.assertNotIn('privateKey', (state / 'backends.json').read_text())
 
     def test_upgrade_and_rerender_keep_existing_ssh_routes(self):

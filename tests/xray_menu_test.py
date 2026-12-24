@@ -60,7 +60,7 @@ systemctl() { printf 'SERVICE %s\\n' "$*"; }
         self.assertNotIn('xray-accounts.sh delete', result.stdout)
 
     def test_status_and_restart_moved_below_shadowsocks(self):
-        for choice, expected in [('05', 'SERVICE status frimps-xray --no-pager'), ('06', 'SERVICE restart frimps-xray')]:
+        for choice, expected in [('05', 'SERVICE status frimps-xray.service --no-pager'), ('06', 'maintenance-v6.sh restart xray')]:
             result = self.run_menu(choice + '\n\n00\n')
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn(expected, result.stdout)

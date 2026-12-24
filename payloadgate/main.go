@@ -113,6 +113,13 @@ func handle(client net.Conn, sshTarget, wsTarget string) {
 	request := strings.Fields(strings.SplitN(string(header), "\n", 2)[0])
 	xray := xrayTarget(request)
 	if xray != "" {
+		peer, ok := client.RemoteAddr().(*net.TCPAddr)
+		if !ok || !peer.IP.Equal(net.IPv4(127, 0, 0, 2)) {
+			_, _ = io.WriteString(client, "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
+			return
+		}
+	}
+	if xray != "" {
 		target = xray
 	} else if websocket {
 		target = wsTarget
@@ -132,7 +139,7 @@ func handle(client net.Conn, sshTarget, wsTarget string) {
 		// Dropbear authentication slot for HTTP-only or idle clients.
 		firstSSH, err = waitForSSH(reader)
 		if err != nil {
-            log.Printf("legacy SSH identification from %s: %v", client.RemoteAddr(), err)
+			log.Printf("legacy SSH identification from %s: %v", client.RemoteAddr(), err)
 			return
 		}
 		_ = client.SetReadDeadline(time.Time{})

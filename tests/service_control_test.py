@@ -96,11 +96,17 @@ class ServiceControlTest(unittest.TestCase):
         unit = 'frimps-udp-custom.service'
         self.installed.add(unit)
         self.states[unit] = 'active'
+        self.assertEqual(service_control.summary('udpcustom', self.state), 'Partly installed')
+        with self.assertRaisesRegex(ValueError, 'partly installed'):
+            service_control.control('start', 'udpcustom', self.state)
+        self.installed.add('frimps-badvpn.service')
+        self.states['frimps-badvpn.service'] = 'active'
         self.assertEqual(service_control.summary('udpcustom', self.state), 'Active')
         marker = self.state / 'stopped-services' / unit
         marker.parent.mkdir()
         marker.touch()
         self.states[unit] = 'inactive'
+        self.states['frimps-badvpn.service'] = 'inactive'
         self.assertEqual(service_control.summary('udpcustom', self.state), 'Stopped by you')
 
     def test_health_and_boot_enabler_respect_operator_stop_markers(self):
