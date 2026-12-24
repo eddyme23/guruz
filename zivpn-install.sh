@@ -3,7 +3,8 @@ set -euo pipefail
 state_dir="${V6_STATE_DIR:-/etc/frimps-v6}"; opts="$state_dir/service-options.env"
 [[ $EUID -eq 0 ]] || { echo 'run as root' >&2; exit 1; }
 [[ -r "$opts" ]] && source "$opts"
-cert="${V6_CERT_FILE:-/etc/certificates/main.crt}"; key="${V6_KEY_FILE:-/etc/certificates/main.key}"
+[[ -r "$state_dir/runtime.env" ]] && source "$state_dir/runtime.env"
+cert="${V6_CERT_FILE:-${V6_STORED_CERT_FILE:-/etc/certificates/main.crt}}"; key="${V6_KEY_FILE:-${V6_STORED_KEY_FILE:-/etc/certificates/main.key}}"
 [[ -s "$cert" && -s "$key" ]] || { echo 'set V6_CERT_FILE and V6_KEY_FILE' >&2; exit 1; }
 obfs="${V6_ZIVPN_OBFS:-GuruzScript}"; initial="${V6_ZIVPN_PASSWORD:-GuruzScript}"
 case "$(uname -m)" in x86_64|amd64) asset=udp-zivpn-linux-amd64;; aarch64|arm64) asset=udp-zivpn-linux-arm64;; armv7l|armv6l|arm) asset=udp-zivpn-linux-arm;; *) echo 'unsupported ZiVPN architecture' >&2; exit 1;; esac
