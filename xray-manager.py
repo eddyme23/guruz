@@ -465,7 +465,7 @@ def main():
     parser.add_argument('days', nargs='?', type=int, default=30)
     parser.add_argument('--domain')
     parser.add_argument('--reality-domain')
-    parser.add_argument('--reality-sni', default='www.apple.com')
+    parser.add_argument('--reality-sni', help='REALITY target hostname (new installs default to www.microsoft.com)')
     parser.add_argument('--shadowsocks-port', type=int, default=8388)
     parser.add_argument('--binary', default='/usr/local/libexec/frimps-xray')
     args = parser.parse_args()
@@ -478,7 +478,7 @@ def main():
             if not (state / 'xray-settings.json').exists():
                 primary = hostname(load(state / 'routes.json')['primaryDomain'])
                 domain = hostname(args.domain or primary)
-                sni = hostname(args.reality_sni)
+                sni = hostname(args.reality_sni or 'www.microsoft.com')
                 if sni in (domain, primary):
                     raise ValueError('REALITY target SNI must differ from the normal TLS domain')
                 output = subprocess.check_output([args.binary, 'x25519'], text=True)
@@ -493,6 +493,14 @@ def main():
             if not (state / 'xray-users.json').exists():
                 atomic(state / 'xray-users.json', {p: [] for p in PROTOCOLS})
             settings = load(state / 'xray-settings.json')
+            if args.reality_sni:
+                sni = hostname(args.reality_sni)
+                primary = hostname(load(state / 'routes.json')['primaryDomain'])
+                if sni in (settings['domain'], primary):
+                    raise ValueError('REALITY target SNI must differ from the normal TLS domain')
+                settings['reality']['serverName'] = sni
+                settings['reality']['target'] = sni + ':443'
+                atomic(state / 'xray-settings.json', settings)
             previous_reality_address = settings['reality'].get('domain')
             if args.reality_domain:
                 settings['reality']['domain'] = hostname(args.reality_domain)

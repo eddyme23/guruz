@@ -57,8 +57,14 @@ bash ./xray-install.sh --domain direct.example.com --reality-domain reality.exam
 Create DNS-only A records (and AAAA records only when IPv6 works on the VPS) for
 the direct and REALITY names. TLS uses Guruz's primary domain and certificate.
 The REALITY connection address is a DNS name; its SNI is the configured target
-(default `www.apple.com`). HAProxy routes REALITY by that target SNI. The
+(default `www.microsoft.com`). HAProxy routes REALITY by that target SNI. The
 installer does not create DNS records or change DNS proxy settings.
+
+To update the REALITY target on an existing installation, run
+`bash ./xray-install.sh --reality-sni www.microsoft.com`.
+This preserves account credentials and REALITY keys, updates HAProxy routing,
+and restarts the gateways. Re-export REALITY profiles so clients use the new SNI.
+Verify target reachability from the VPS before using it.
 
 To change the exported REALITY address later without rotating keys or restarting
 Xray:
