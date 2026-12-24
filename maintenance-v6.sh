@@ -87,7 +87,18 @@ logs() {
   case "${1:-}" in
     ssh) unit='frimps-v6-sshws.service frimps-v6-payloadgate.service frimps-v6-tlsmux.service frimps-v6-ssh-backend.service' ;;
     xray) unit='frimps-xray.service' ;;
-    socksip) unit='frimps-socksip.service' ;;
+    socksip)
+      unit='frimps-socksip.service frimps-socksip-network.service frimps-v6-udp-routing.service'
+      if ! systemctl cat frimps-socksip.service >/dev/null 2>&1; then
+        echo 'SocksIP is not installed.'
+        echo "Install with: bash $script_dir/socksip-install.sh"
+        echo 'Then start SocksIP from Service Controls > Start a protocol.'
+      else
+        systemctl --no-pager --full status frimps-socksip.service frimps-socksip-network.service || true
+        echo 'An empty journal alone does not establish whether SocksIP works.'
+        echo "For network diagnostics: bash $script_dir/socksip-audit.sh"
+      fi
+      ;;
     hysteria1) unit='hysteria1-server.service' ;;
     hysteria2) unit='hysteria2-server.service' ;;
     wireguard) unit='wg-quick@wg0.service' ;;
