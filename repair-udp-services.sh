@@ -17,6 +17,7 @@ tar -czf "$backup/state.tgz" "${paths[@]}" || {
 }
 echo "Backup: $backup"
 echo 'UDP services will restart. Reconnect clients after the repair.'
+bash "$script_dir/install-badvpn.sh"
 # Missing protocol directories are normal on an interrupted installation.
 if ! systemctl cat frimps-badvpn.service >/dev/null 2>&1 || ! systemctl cat frimps-udp-custom.service >/dev/null 2>&1; then
   bash "$script_dir/udp-custom-install.sh"

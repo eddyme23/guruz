@@ -6,15 +6,8 @@ if ! command -v curl >/dev/null 2>&1; then
   apt_get update
   apt_get install -y curl
 fi
-if ! command -v badvpn-udpgw >/dev/null 2>&1; then
-  case "$(uname -m)" in
-    x86_64|amd64) badvpn_url='https://www.dropbox.com/s/jo6qznzwbsf1xhi/badvpn-udpgw64' ;;
-    i386|i486|i586|i686) badvpn_url='https://www.dropbox.com/s/8gemt9c6k1fph26/badvpn-udpgw' ;;
-    *) echo 'GF-compatible BadVPN binary is unavailable for this architecture' >&2; exit 1 ;;
-  esac
-  curl -fL --retry 3 -o /usr/local/bin/badvpn-udpgw "$badvpn_url"
-  chmod 755 /usr/local/bin/badvpn-udpgw
-fi
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+bash "$script_dir/install-badvpn.sh"
 install -d -m 700 /etc/frimps-udp-custom
 binary_tmp="$(mktemp /etc/frimps-udp-custom/.udp-custom.XXXXXX)"
 trap 'rm -f -- "$binary_tmp"' EXIT
