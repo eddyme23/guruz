@@ -53,5 +53,6 @@ StandardError=journal
 WantedBy=multi-user.target
 EOF
 systemctl daemon-reload
+bash "$script_dir/install-udp-boot-guard.sh"
 echo 'UDP Custom backend configured on UDP 36717; Frimps routes public UDP 50001-65535 to it.'
 printf 'Test UDP Custom on public UDP 53000 using the VPS IPv4 address and a managed SSH account.\n'

@@ -32,6 +32,7 @@ if ! systemctl cat zivpn.service >/dev/null 2>&1; then
   bash "$script_dir/zivpn-install.sh"
 fi
 install -m 700 "$script_dir/udp-routing.sh" /usr/local/libexec/frimps-v6-udp-routing
+bash "$script_dir/install-udp-boot-guard.sh"
 # Applying the dedicated table directly avoids stopping dependent protocols.
 bash "$script_dir/udp-routing.sh" apply
 systemctl enable --now frimps-v6-udp-routing.service frimps-socksip-network.service
