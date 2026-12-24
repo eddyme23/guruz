@@ -26,6 +26,10 @@ install -m 755 "$script_dir"/*.py "$runtime_dir/"
 install -m 644 "$script_dir/tlsmux/main.go" "$runtime_dir/tlsmux/main.go"
 install -m 644 "$script_dir/payloadgate/main.go" "$runtime_dir/payloadgate/main.go"
 install -m 644 "$script_dir/sshws/main.go" "$runtime_dir/sshws/main.go"
+install -d -m 755 "$runtime_dir/socksip-prebuilt"
+if [[ ! "$script_dir/socksip-prebuilt/udpServer-linux-amd64" -ef "$runtime_dir/socksip-prebuilt/udpServer-linux-amd64" ]]; then
+  install -m 644 "$script_dir/socksip-prebuilt/udpServer-linux-amd64" "$runtime_dir/socksip-prebuilt/udpServer-linux-amd64"
+fi
 ln -sfn "$runtime_dir/menu-v6.sh" /usr/local/bin/frimps-v6-menu
 ln -sfn "$runtime_dir/menu-v6.sh" /usr/local/bin/menu
 # Fresh Debian installations can have dropbear-bin installed without an
