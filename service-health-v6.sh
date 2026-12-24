@@ -62,7 +62,7 @@ hysteria2-server.service u 443
 zivpn.service u 5667
 frimps-udp-custom.service u 36717
 frimps-socksip.service state 0
-frimps-badvpn.service state 0
+frimps-badvpn.service t 7300
 wg-quick@wg0.service u 4000
 nginx.service state 0
 haproxy.service t 443

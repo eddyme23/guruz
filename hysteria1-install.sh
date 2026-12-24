@@ -25,6 +25,8 @@ cat > /etc/systemd/system/hysteria1-server.service <<EOF
 Description=frimps Hysteria 1 sing-box backend
 After=network-online.target frimps-v6-udp-routing.service
 Requires=frimps-v6-udp-routing.service
+Wants=frimps-badvpn.service
+After=frimps-badvpn.service
 [Service]
 ExecStart=$sing_box_bin run -c /etc/hysteria1/config.json
 Restart=on-failure
