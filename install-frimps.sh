@@ -233,6 +233,10 @@ bash "$script_dir/install-remaining-services.sh"
 # prerequisite immediately after staging it, before creating the first H1
 # account (which enables and starts the H1 service).
 systemctl enable --now frimps-v6-udp-routing.service
+# Stage the local UDP gateway before Hysteria clients can request port 7300.
+bash "$script_dir/udp-custom-install.sh"
+bash "$script_dir/socksip-install.sh"
+systemctl enable --now frimps-badvpn.service
 bash "$script_dir/hysteria1-install.sh"
 bash "$script_dir/hysteria1-accounts.sh" speed 1000 1000
 # Match the GF installation model: Hysteria 1's initial account identifier and
@@ -249,8 +253,6 @@ if ! jq -e 'length > 0' "$state_dir/hysteria2-users.json" >/dev/null; then
 fi
 bash "$script_dir/slowdns-install.sh"
 bash "$script_dir/zivpn-install.sh"
-bash "$script_dir/udp-custom-install.sh"
-bash "$script_dir/socksip-install.sh"
 
 # Use the same dedicated backend verified by repeated app reconnects.
 # Preserve an already selected backend when resuming an interrupted install.
@@ -271,6 +273,7 @@ systemctl enable --now certbot.timer
 # and install the same ordered cleanup for subsequent boots.
 note 'Removing conflicting legacy UDP rules after service startup'
 bash "$script_dir/apply-legacy-udp-fix.sh"
+bash "$script_dir/udp-services-audit.sh"
 bash "$script_dir/postflight-v6.sh"
 
 required_units='ssh cron frimps-health.timer certbot.timer frimps-account-cleanup.timer frimps-v6-ssh-backend frimps-v6-dropbear frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-v6-udp-routing frimps-v6-wireguard-nat hysteria1-server hysteria2-server wg-quick@wg0 frimps-slowdns zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip frimps-xray frimps-xray-cleanup.timer nginx haproxy'

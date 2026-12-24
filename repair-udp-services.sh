@@ -46,6 +46,7 @@ done
 bash "$script_dir/apply-legacy-udp-fix.sh"
 bash "$script_dir/repair-hysteria1-gateway.sh"
 bash "$script_dir/refresh-menu-v6.sh"
+bash "$script_dir/udp-services-audit.sh"
 for pair in 'hysteria1 36712' 'zivpn 5667' 'udp-custom 36717'; do
   read -r label port <<< "$pair"
   ss -H -lun "sport = :$port" | grep -q . || { echo "$label has no UDP listener on $port" >&2; exit 1; }

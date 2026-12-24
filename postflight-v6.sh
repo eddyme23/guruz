@@ -30,11 +30,12 @@ for unit in \
   frimps-v6-udp-routing \
   frimps-v6-wireguard-nat hysteria1-server \
   hysteria2-server wg-quick@wg0 frimps-slowdns zivpn frimps-badvpn \
-  frimps-udp-custom nginx haproxy; do
+  frimps-udp-custom frimps-socksip-network frimps-socksip nginx haproxy; do
   service_check "$unit"
 done
 for port in 80 443 8080 8880 2082 2086; do listener_check tcp "$port"; done
 for port in 53 443 4000 5667 36712 36717; do listener_check udp "$port"; done
+listener_check tcp 7300
 config_check grep -Eq '^[a-fA-F0-9]{64}$' /etc/slowdns/server.pub
 config_check grep -Eq -- '-udp ([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)?:53 .* 127\.0\.0\.1:22' /etc/systemd/system/frimps-slowdns.service
 if compgen -G '/etc/wireguard/clients/*.conf' >/dev/null; then
